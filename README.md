@@ -20,6 +20,8 @@
 SafeLinkVN/
   app.py                          Flask UI/API chạy cục bộ / production (DT / Surrogate / RF / Hybrid + XAI)
   predict.py                      CLI trích xuất mô hình chạy độc lập hoàn toàn ngoại tuyến (không cần Flask)
+  scripts/export_web_model.py     Xuất trọng số Hybrid & Surrogate Tree sang JSON (80,5 KB) cho trình duyệt
+  docs/                           Web UI tĩnh suy luận 100% trên trình duyệt (index.html, safelink_engine.js, model_weights.json)
   Dockerfile                      Đóng gói chạy Web UI + model.joblib độc lập (cổng 7860)
   feature_extraction.py           24 đặc trưng URL + ngữ cảnh Việt Nam (100% offline)
   models.py                       RuleBasedURLClassifier, CharNgramURLClassifier, HybridURLClassifier
@@ -112,6 +114,7 @@ Chi tiết SHA-256 từng tệp gốc và quy tắc xử lý được ghi đầy
   - **Windows:** `./.venv/Scripts/python.exe app.py`
   - **macOS / Linux:** `./.venv/bin/python app.py`
   - Mở trình duyệt tại **`http://127.0.0.1:5000`**.
+- **Chạy giao diện Web tĩnh hoàn toàn trong trình duyệt (không cần backend):** mở thư mục `docs/` bằng máy chủ tĩnh bất kỳ (ví dụ `python -m http.server 8000 -d docs`) hoặc bật GitHub Pages trên nhánh `main` thư mục `/docs`, hoặc dùng bản trực tuyến tại **https://huggingface.co/spaces/maixuanvan/SafeLinkVN** (`https://maixuanvan-safelinkvn.hf.space`).
 - **Chạy qua Docker (môi trường sản phẩm, cổng `7860`):**
   ```bash
   docker build -t safelink-vn . && docker run -p 7860:7860 safelink-vn
