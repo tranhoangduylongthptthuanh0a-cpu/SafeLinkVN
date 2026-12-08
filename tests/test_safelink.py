@@ -58,10 +58,15 @@ def test_shorteners_including_www_and_vn():
         "https://www.bit.ly/abc123",
         "https://bom.so/khuyenmai",
         "https://s.net.vn/test",
+        "https://byvn.net/abc12",
+        "https://s.shopee.vn/123abc",
+        "https://vn.shp.ee/abc",
+        "https://forms.gle/abcdef123",
     ):
         assert extract_features(url)["uses_shortener"] == 1
 
     assert extract_features("https://vnexpress.net/thoi-su")["uses_shortener"] == 0
+    assert extract_features("https://shopee.vn/dien-thoai-phu-kien-cat.11036030")["uses_shortener"] == 0
 
 
 def test_vn_news_false_positive_fixes_and_adversarial_variants():
@@ -275,6 +280,11 @@ def test_train_and_evaluate_v2_end_to_end_and_flask_api(tmp_path: Path):
     assert info_ok["hybrid_f1"] is not None
     assert info_ok["surrogate_fidelity"] is not None
 
+    # Test opaque shortener returns honest "medium" warning both via Flask and standalone CLI
+    res_short = client.post("/analyze", json={"url": "https://bit.ly/3xAbCdE"})
+    assert res_short.status_code == 200
+    assert res_short.get_json()["risk_level"] == "medium"
+
     # Test standalone predict CLI module on the saved model bundle
     loaded_bundle, load_ms = predict_cli.load_bundle(model_path)
     assert load_ms >= 0
@@ -282,3 +292,5 @@ def test_train_and_evaluate_v2_end_to_end_and_flask_api(tmp_path: Path):
     assert pred_phish["registered_domain"] == "v1etcombank-login.xyz"
     assert pred_phish["hybrid_score"] is not None and pred_phish["reasons"]
     assert pred_phish["risk_level"] in {"high", "medium", "low"}
+    pred_short = predict_cli.predict_url("https://bit.ly/3xAbCdE", loaded_bundle)
+    assert pred_short["risk_level"] == "medium"

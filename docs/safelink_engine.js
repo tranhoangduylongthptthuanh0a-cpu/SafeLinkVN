@@ -365,7 +365,11 @@
         host_is_ip: parts.hostIsIp ? 1 : 0,
         has_punycode: p.asciiHost.includes("xn--") ? 1 : 0,
         has_suspicious_word: hasEngWord,
-        uses_shortener: model.shorteners.includes(parts.registeredDomain) ? 1 : 0,
+        uses_shortener:
+          model.shorteners.includes(parts.registeredDomain) ||
+          (model.shortener_hosts || []).includes(p.host)
+            ? 1
+            : 0,
         has_unusual_port: unusualPort,
         has_vn_suspicious_word: hasVnWord,
         is_vn_official_tld: isOfficialTld,
@@ -517,7 +521,12 @@
     if (f.host_is_ip) signals.push({ level: "high", text: "Dùng trực tiếp địa chỉ IP thay cho tên miền thông thường." });
     if (f.has_punycode) signals.push({ level: "medium", text: "Hostname dùng mã hóa punycode (xn--) hoặc ký tự Unicode, cần kiểm tra kỹ ký tự đồng dạng." });
     if (f.has_unusual_port) signals.push({ level: "medium", text: "URL chỉ định cổng mạng khác 80/443." });
-    if (f.uses_shortener) signals.push({ level: "medium", text: "Dùng dịch vụ rút gọn URL nên chưa thể thấy tên miền đích thực tế." });
+    if (f.uses_shortener) {
+      signals.push({
+        level: "medium",
+        text: "Dùng dịch vụ rút gọn URL nên hệ thống ngoại tuyến chưa thấy tên miền đích thực tế. Gợi ý: thêm dấu '+' sau link bit.ly/...+ hoặc xem trước đích bằng unshorten.it / checkshorturl.com rồi dán URL đích thật vào SafeLink VN.",
+      });
+    }
     if (f.has_vn_suspicious_word) signals.push({ level: "medium", text: "Chứa từ khóa tiếng Việt thường gặp trong tin nhắn lừa đảo (xác minh, khóa tài khoản, VNeID...)." });
     if (f.has_suspicious_word) signals.push({ level: "medium", text: "Chứa từ khóa tiếng Anh liên quan đăng nhập/tài khoản/OTP." });
     if (f.at_sign_count > 0) signals.push({ level: "medium", text: "URL chứa ký tự @ có thể gây nhầm lẫn phần tên miền thực." });
@@ -540,9 +549,24 @@
     const primaryPred = primaryScore >= 0.5 ? 1 : 0;
     const modelAgreement = dtPred === primaryPred;
 
+    const isShortener = Boolean(features.uses_shortener);
+    const shortenerHasCue = Boolean(
+      features.has_suspicious_word ||
+        features.has_vn_suspicious_word ||
+        features.brand_in_path_with_action ||
+        features.fake_gov_edu_pattern ||
+        (features.at_sign_count || 0) > 0
+    );
+
     let riskLevel;
     let riskLabel;
-    if (primaryScore >= 0.65) {
+    if (isShortener && !shortenerHasCue) {
+      riskLevel = "medium";
+      riskLabel = "Cần kiểm tra thêm — Link rút gọn bị che tên miền đích (chưa thể kết luận ngoại tuyến)";
+    } else if (isShortener && shortenerHasCue && primaryScore >= 0.65) {
+      riskLevel = "high";
+      riskLabel = "Nguy cơ cao — Link rút gọn kèm từ khóa lừa đảo/mạo danh trong đường dẫn";
+    } else if (primaryScore >= 0.65) {
       riskLevel = "high";
       riskLabel = "Nguy cơ cao — Mô hình lai phát hiện nhiều dấu hiệu lừa đảo (phishing)";
     } else if (primaryScore < 0.35 && dtRes.prob < 0.75) {

@@ -15,6 +15,7 @@ if str(ROOT) not in sys.path:
 from feature_extraction import (
     FEATURE_LABELS_VI,
     FEATURE_NAMES,
+    SHORTENER_HOSTS,
     SHORTENERS,
     VN_BRAND_OFFICIAL_DOMAINS,
     _MULTI_LEVEL_SUFFIXES,
@@ -73,6 +74,7 @@ def export_web_model(
         "feature_names": FEATURE_NAMES,
         "feature_labels_vi": FEATURE_LABELS_VI,
         "shorteners": sorted(SHORTENERS),
+        "shortener_hosts": sorted(SHORTENER_HOSTS),
         "multi_part_suffixes": sorted(_MULTI_LEVEL_SUFFIXES, key=len, reverse=True),
         "vn_brand_official_domains": {
             brand: sorted(doms) for brand, doms in VN_BRAND_OFFICIAL_DOMAINS.items()

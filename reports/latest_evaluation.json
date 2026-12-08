@@ -1,6 +1,6 @@
 {
   "note": "Kết quả tự sinh từ lần chạy thực nghiệm thật (v2.0); không có số liệu được điền sẵn.",
-  "trained_at": "2026-12-08T12:12:31.158620+00:00",
+  "trained_at": "2026-12-08T13:01:10.432563+00:00",
   "split": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) by offline registered_domain (eTLD+1)",
   "feature_count_total": 24,
   "feature_count_base": 16,

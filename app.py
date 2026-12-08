@@ -143,7 +143,22 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
     primary_pred = int(primary_score >= 0.5)
     model_agreement = dt_pred == primary_pred
 
-    if primary_score >= 0.65:
+    is_shortener = bool(features.get("uses_shortener"))
+    shortener_has_cue = bool(
+        features.get("has_suspicious_word")
+        or features.get("has_vn_suspicious_word")
+        or features.get("brand_in_path_with_action")
+        or features.get("fake_gov_edu_pattern")
+        or features.get("at_sign_count", 0) > 0
+    )
+
+    if is_shortener and not shortener_has_cue:
+        risk_level = "medium"
+        risk_label = "Cần kiểm tra thêm — Link rút gọn bị che tên miền đích (chưa thể kết luận ngoại tuyến)"
+    elif is_shortener and shortener_has_cue and primary_score >= 0.65:
+        risk_level = "high"
+        risk_label = "Nguy cơ cao — Link rút gọn kèm từ khóa lừa đảo/mạo danh trong đường dẫn"
+    elif primary_score >= 0.65:
         risk_level = "high"
         risk_label = "Nguy cơ cao — Mô hình lai phát hiện nhiều dấu hiệu lừa đảo (phishing)"
     elif primary_score < 0.35 and (ensemble_score is None or ensemble_score < 0.60):

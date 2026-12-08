@@ -92,6 +92,21 @@ SHORTENERS = {
     "tiny.cc",
     "by.com.vn",
     "rutgon.com.vn",
+    "byvn.net",
+    "rg.link",
+    "forms.gle",
+    "fb.me",
+    "shp.ee",
+    "bitly.com.vn",
+    "t.ly",
+    "short.gy",
+    "lnkd.in",
+    "youtu.be",
+}
+
+SHORTENER_HOSTS = {
+    "s.shopee.vn",
+    "shope.ee",
 }
 
 _MULTI_LEVEL_SUFFIXES = {
@@ -483,7 +498,7 @@ def extract_features(url: str) -> dict[str, float]:
         "host_is_ip": host_is_ip,
         "has_punycode": int("xn--" in ascii_host),
         "has_suspicious_word": has_eng_word,
-        "uses_shortener": int(registered_domain in SHORTENERS),
+        "uses_shortener": int(registered_domain in SHORTENERS or host in SHORTENER_HOSTS),
         "has_unusual_port": unusual_port,
         "has_vn_suspicious_word": has_vn_word,
         "is_vn_official_tld": int(suffix in {"gov.vn", "edu.vn"}),
@@ -565,7 +580,11 @@ def build_human_signals(features: dict[str, float]) -> list[dict[str, str]]:
     if features.get("uses_shortener"):
         signals.append({
             "level": "medium",
-            "text": "Dùng dịch vụ rút gọn URL nên chưa thể thấy tên miền đích thực tế.",
+            "text": (
+                "Dùng dịch vụ rút gọn URL nên hệ thống ngoại tuyến chưa thấy tên miền đích thực tế. "
+                "Gợi ý: thêm dấu '+' sau link bit.ly/...+ hoặc xem trước đích bằng unshorten.it / "
+                "checkshorturl.com rồi dán URL đích thật vào SafeLink VN."
+            ),
         })
     if features.get("has_vn_suspicious_word"):
         signals.append({
