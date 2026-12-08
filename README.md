@@ -2,7 +2,7 @@
 
 **Đề tài:** SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL bằng đặc trưng chuỗi ngữ cảnh Việt Nam và học máy lai có khả năng giải thích bằng tiếng Việt.
 
-**Trạng thái:** Đã đồng bộ cấu trúc thư mục chuẩn Flask (`templates/`, `static/`, `data/`, `scripts/`, `reports/`, `tests/`), tích hợp bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện/kiểm định + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), mô hình đã huấn luyện sẵn (`model.joblib`), công cụ suy luận độc lập (`predict.py`), báo cáo đối chứng 8 mô hình theo kiểm định chéo 5-fold (`eTLD+1`) và bản triển khai giao diện web trực tuyến tại **https://huggingface.co/spaces/maixuanvan/SafeLinkVN** (`https://maixuanvan-safelinkvn.hf.space`). Có thể chạy trực tiếp Web Demo cục bộ ngay qua `app.py` hoặc chạy độc lập qua `predict.py`.
+**Trạng thái:** Đã đồng bộ cấu trúc thư mục chuẩn Flask (`templates/`, `static/`, `data/`, `scripts/`, `reports/`, `tests/`), tích hợp bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện/kiểm định + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), mô hình đã huấn luyện sẵn (`model.joblib`), công cụ suy luận độc lập (`predict.py`), báo cáo đối chứng 8 mô hình theo kiểm định chéo 5-fold (`eTLD+1`) và bản triển khai giao diện web trực tuyến tại **https://huggingface.co/spaces/maixuanvan/SafeLinkVN** (`https://maixuanvan-safelinkvn.static.hf.space/`). Có thể chạy trực tiếp Web Demo cục bộ ngay qua `app.py` hoặc chạy độc lập qua `predict.py`.
 
 ---
 
@@ -114,7 +114,7 @@ Chi tiết SHA-256 từng tệp gốc và quy tắc xử lý được ghi đầy
   - **Windows:** `./.venv/Scripts/python.exe app.py`
   - **macOS / Linux:** `./.venv/bin/python app.py`
   - Mở trình duyệt tại **`http://127.0.0.1:5000`**.
-- **Chạy giao diện Web tĩnh hoàn toàn trong trình duyệt (không cần backend):** mở thư mục `docs/` bằng máy chủ tĩnh bất kỳ (ví dụ `python -m http.server 8000 -d docs`) hoặc bật GitHub Pages trên nhánh `main` thư mục `/docs`, hoặc dùng bản trực tuyến tại **https://huggingface.co/spaces/maixuanvan/SafeLinkVN** (`https://maixuanvan-safelinkvn.hf.space`).
+- **Chạy giao diện Web tĩnh hoàn toàn trong trình duyệt (không cần backend):** mở thư mục `docs/` bằng máy chủ tĩnh bất kỳ (ví dụ `python -m http.server 8000 -d docs`) hoặc bật GitHub Pages trên nhánh `main` thư mục `/docs`, hoặc dùng bản trực tuyến tại **https://huggingface.co/spaces/maixuanvan/SafeLinkVN** (`https://maixuanvan-safelinkvn.static.hf.space/`).
 - **Chạy qua Docker (môi trường sản phẩm, cổng `7860`):**
   ```bash
   docker build -t safelink-vn . && docker run -p 7860:7860 safelink-vn
