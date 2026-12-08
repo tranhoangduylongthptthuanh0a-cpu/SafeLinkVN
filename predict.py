@@ -15,6 +15,7 @@ from feature_extraction import (
     build_human_signals,
     extract_features,
     get_registered_domain,
+    inspect_url_anatomy,
 )
 import models as _custom_models  # noqa: F401  # Registers custom classes for joblib.load
 
@@ -90,10 +91,11 @@ def load_bundle(model_path: Path = DEFAULT_MODEL_PATH) -> tuple[dict, float]:
 
 
 def predict_url(url: str, bundle: dict) -> dict:
-    """Run standalone offline prediction and Vietnamese XAI explanation for one URL."""
+    """Run standalone offline prediction and Zero-Blackbox explanation for one URL."""
     t0 = time.perf_counter()
     features = extract_features(url)
-    reg_domain = get_registered_domain(url)
+    anatomy = inspect_url_anatomy(url)
+    reg_domain = str(anatomy["registered_domain"])
     model_features = bundle.get("feature_names") or FEATURE_NAMES
     vector = [features[name] for name in model_features]
     clean_url = url.strip()
@@ -111,9 +113,11 @@ def predict_url(url: str, bundle: dict) -> dict:
         h_classes = list(hybrid_model.classes_)
         hybrid_score = float(hybrid_probs[h_classes.index(1)]) if 1 in h_classes else 0.0
         ngrams = hybrid_model.explain_suspicious_ngrams(clean_url, top_k=5)
+        zero_blackbox = hybrid_model.explain_zero_blackbox(clean_url, X_num=[vector], top_k=5)
     else:
         hybrid_score = None
         ngrams = []
+        zero_blackbox = None
 
     primary_score = (
         hybrid_score
@@ -156,6 +160,8 @@ def predict_url(url: str, bundle: dict) -> dict:
         "decision_tree_score": round(dt_score, 4),
         "surrogate_score": round(surrogate_score, 4),
         "suspicious_ngrams": ngrams,
+        "anatomy": anatomy,
+        "zero_blackbox": zero_blackbox,
         "signals": build_human_signals(features),
         "reasons": explain_tree_path_vi(surrogate_model, vector, model_features),
         "latency_ms": latency_ms,
@@ -202,9 +208,19 @@ def main() -> None:
             f"Surr={item['surrogate_score']:.3f} | {item['latency_ms']:.2f} ms | "
             f"eTLD+1={item['registered_domain']} | {item['url']}"
         )
-        if item["suspicious_ngrams"]:
-            chips = ", ".join(f"{g['ngram']}(+{g['contribution']:.2f})" for g in item["suspicious_ngrams"][:3])
-            print(f"   N-gram nổi bật: {chips}")
+        if item.get("zero_blackbox"):
+            s = item["zero_blackbox"]["summary"]
+            print(
+                f"   Zero-Blackbox: b={s['intercept']:+.3f} + num24={s['numeric_total']:+.3f} "
+                f"+ ngram={s['char_ngram_total']:+.3f} = z={s['total_logit']:+.3f} -> "
+                f"P={s['reconstructed_prob']:.4f} (err={s['verification_error']:.2e})"
+            )
+            r_top = ", ".join(f"{f['label']}({f['contribution']:+.2f})" for f in item["zero_blackbox"]["top_risk_factors"][:2])
+            s_top = ", ".join(f"{f['label']}({f['contribution']:+.2f})" for f in item["zero_blackbox"]["top_safe_factors"][:2])
+            if r_top:
+                print(f"   (+) Kéo về phishing: {r_top}")
+            if s_top:
+                print(f"   (-) Kéo về an toàn : {s_top}")
         for reason in item["reasons"][:3]:
             print(f"   - {reason}")
 

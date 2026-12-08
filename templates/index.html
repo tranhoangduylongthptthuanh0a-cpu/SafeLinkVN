@@ -3,29 +3,31 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SafeLink VN — Phân tích nguy cơ chuỗi URL</title>
+  <title>SafeLink VN — Phân tích nguy cơ URL ngoại tuyến Zero-Blackbox</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
   <main class="shell">
     <header class="hero">
-      <p class="eyebrow">CÔNG CỤ HỌC TẬP AN TOÀN THÔNG TIN · NGOẠI TUYẾN</p>
+      <p class="eyebrow">CÔNG CỤ HỌC TẬP AN TOÀN THÔNG TIN · NGOẠI TUYẾN · ZERO-BLACKBOX XAI</p>
       <h1>SafeLink VN</h1>
-      <p class="subtitle">Phân tích chuỗi URL ngoại tuyến kết hợp 24 đặc trưng ngữ cảnh Việt Nam và mô hình lai Char N-gram có giải thích tiếng Việt.</p>
+      <p class="subtitle">Phân tích chuỗi URL hoàn toàn ngoại tuyến bằng 24 đặc trưng ngữ cảnh Việt Nam và mô hình lai Char N-gram — giải phẫu từng thành phần và cộng dồn minh bạch 100%.</p>
     </header>
 
     <section id="model-card" class="panel model-card" aria-live="polite">
       <div class="model-card-header">
-        <strong>Trạng thái mô hình kiểm định</strong>
+        <strong>Trạng thái mô hình kiểm định cục bộ</strong>
         <span id="model-badge" class="badge badge-info">Đang kiểm tra…</span>
       </div>
       <p id="model-meta" class="muted">Đang đọc thông số huấn luyện cục bộ…</p>
     </section>
 
     <section class="panel">
-      <div class="tabs" role="tablist" aria-label="Chế độ phân tích">
+      <div class="tabs" role="tablist" aria-label="Chế độ làm việc">
         <button id="tab-single" class="tab active" type="button" role="tab" aria-selected="true">Phân tích 1 URL</button>
-        <button id="tab-batch" class="tab" type="button" role="tab" aria-selected="false">Phân tích nhiều URL (tối đa 20)</button>
+        <button id="tab-message" class="tab" type="button" role="tab" aria-selected="false">Quét tin nhắn SMS / Zalo</button>
+        <button id="tab-batch" class="tab" type="button" role="tab" aria-selected="false">Phân tích nhiều URL</button>
+        <button id="tab-benchmark" class="tab" type="button" role="tab" aria-selected="false">Minh bạch Mô hình &amp; Đối chứng</button>
       </div>
 
       <div id="pane-single">
@@ -33,12 +35,13 @@
         <textarea id="url-input" maxlength="2048" placeholder="Dán chuỗi URL bắt đầu bằng http:// hoặc https://"></textarea>
 
         <div class="samples-box">
-          <span class="samples-title">Thử nhanh 5 tình huống mẫu (an toàn, không truy cập mạng):</span>
+          <span class="samples-title">Thử nhanh 6 tình huống mẫu (an toàn, không truy cập mạng):</span>
           <div class="samples-row">
-            <button type="button" class="sample-btn" data-url="https://thpt-mau.edu.vn/thong-bao/lich-hoc-2026">Trang .edu.vn hợp lệ</button>
-            <button type="button" class="sample-btn" data-url="https://bao-mau.vn/vietcombank-tang-lai-suat-tiet-kiem-2026">Tin báo chí nhắc ngân hàng</button>
+            <button type="button" class="sample-btn" data-url="https://dichvucong.gov.vn/p/home/dvc-trang-chu.html">Cổng .gov.vn hợp lệ</button>
+            <button type="button" class="sample-btn" data-url="https://www.vietcombank.com.vn/">Ngân hàng chính thức</button>
+            <button type="button" class="sample-btn" data-url="https://bit.ly/3xAbCdE">Link rút gọn che đích</button>
             <button type="button" class="sample-btn" data-url="http://v1etcombank-login.xyz/xacminh">Giả mạo ngân hàng (1→i)</button>
-            <button type="button" class="sample-btn" data-url="https://dichvucong-gov-vn.info/ho-so/cap-nhat-vneid">Giả mạo dịch vụ công</button>
+            <button type="button" class="sample-btn" data-url="https://dichvucong-gov-vn.info/ho-so/vneid">Giả mạo dịch vụ công</button>
             <button type="button" class="sample-btn" data-url="http://192.0.2.45:8080/login/verify-account">Địa chỉ IP + cổng lạ</button>
           </div>
         </div>
@@ -46,10 +49,27 @@
         <button id="analyze-button" class="primary-btn" type="button">Phân tích chuỗi URL</button>
       </div>
 
+      <div id="pane-message" hidden>
+        <label for="message-input">Dán nguyên đoạn tin nhắn SMS / Zalo / Email nghi ngờ</label>
+        <textarea id="message-input" rows="5" maxlength="8000" placeholder="Ví dụ: Tài khoản của bạn sắp bị khóa, truy cập http://v1etcombank-login.xyz/xacminh hoặc https://bit.ly/3xAbCdE để xác thực..."></textarea>
+        <div class="samples-box">
+          <span class="samples-title">Thử nhanh 2 mẫu tin nhắn thực tế:</span>
+          <div class="samples-row">
+            <button type="button" class="sample-btn msg-sample-btn" data-msg="TB khẩn: Tài khoản VCB của bạn có dấu hiệu bất thường. Vui lòng xác minh trước 20h tại http://v1etcombank-login.xyz/xacminh hoặc kiểm tra hồ sơ VNeID tại https://dichvucong-gov-vn.info/ho-so/vneid.">Tin nhắn giả mạo ngân hàng + VNeID</button>
+            <button type="button" class="sample-btn msg-sample-btn" data-msg="Thông báo lịch kiểm tra học kỳ I cho học sinh khối 11 xem tại https://thptthuanhoa.edu.vn/tin-tuc/thong-bao-2026 và hướng dẫn VNeID tại https://tuoitre.vn/huong-dan-cap-nhat-dichvucong-vneid-muc-2.htm.">Tin nhắn thông báo hợp lệ</button>
+          </div>
+        </div>
+        <button id="message-button" class="primary-btn" type="button">Bóc tách &amp; quét URL trong tin nhắn</button>
+      </div>
+
       <div id="pane-batch" hidden>
         <label for="batch-input">Danh sách URL (mỗi dòng 1 URL, tối đa 20 dòng)</label>
-        <textarea id="batch-input" rows="6" placeholder="https://thpt-mau.edu.vn/thong-bao&#10;http://v1etcombank-login.xyz/xacminh"></textarea>
+        <textarea id="batch-input" rows="6" placeholder="https://thptthuanhoa.edu.vn/thong-bao&#10;https://bit.ly/3xAbCdE&#10;http://v1etcombank-login.xyz/xacminh"></textarea>
         <button id="batch-button" class="primary-btn" type="button">Phân tích danh sách</button>
+      </div>
+
+      <div id="pane-benchmark" hidden>
+        <p class="muted">Hiển thị toàn bộ kết quả thực nghiệm thật từ <code>reports/latest_evaluation.json</code> (kiểm định chéo 5-fold theo tên miền <code>eTLD+1</code> + tập độc lập ngữ cảnh Việt Nam + 12 ca biên Stress Suite + 4 biểu đồ đối chứng).</p>
       </div>
 
       <p class="privacy">Cam kết an toàn: SafeLink VN chỉ đọc văn bản chuỗi URL, tuyệt đối không gửi yêu cầu HTTP, không phân giải DNS và không lưu lịch sử URL bạn nhập.</p>
@@ -63,39 +83,93 @@
         <span id="reg-domain" class="domain-pill"></span>
       </div>
       <h2 id="risk"></h2>
-      <p id="disagreement-note" class="disagreement" hidden>Lưu ý: Cây quyết định và Mô hình lai đang cho nhận định khác nhau ở ngưỡng 50%. Hãy kiểm tra kỹ các dấu hiệu và đường đi bên dưới trước khi kết luận.</p>
+      <p id="disagreement-note" class="disagreement" hidden>Lưu ý: Cây quyết định và Mô hình lai đang cho nhận định khác nhau ở ngưỡng 50%. Hệ thống ưu tiên Mô hình lai và mở toàn bộ phép tính bên dưới để kiểm chứng.</p>
+
+      <h3>1. Giải phẫu cấu trúc chuỗi URL</h3>
+      <div class="anatomy-wrap">
+        <div id="anatomy-strip" class="anatomy-strip"></div>
+        <div id="anatomy-alerts" class="anatomy-alerts"></div>
+      </div>
 
       <div class="scores-grid">
-        <div class="score-box">
-          <span class="score-label">Decision Tree (Giải thích nhánh)</span>
-          <strong id="score-dt" class="score-value"></strong>
+        <div class="score-box score-box-hybrid">
+          <span class="score-label">Hybrid VN + Char N-gram (Chuẩn chính)</span>
+          <strong id="score-hybrid" class="score-value"></strong>
         </div>
         <div class="score-box">
-          <span class="score-label">Random Forest (Đối chứng)</span>
+          <span class="score-label">Random Forest (Đối chứng cụm cây)</span>
           <strong id="score-rf" class="score-value"></strong>
         </div>
-        <div class="score-box score-box-hybrid">
-          <span class="score-label">Hybrid VN + Char N-gram</span>
-          <strong id="score-hybrid" class="score-value"></strong>
+        <div class="score-box">
+          <span class="score-label">Decision Tree / Surrogate</span>
+          <strong id="score-dt" class="score-value"></strong>
         </div>
       </div>
 
       <div id="snapshot-bar" class="snapshot-bar"></div>
 
-      <h3>Cụm ký tự nghi ngờ có trọng số cao (Char N-gram)</h3>
-      <div id="ngrams" class="ngram-chips"></div>
+      <div id="zbb-section" hidden>
+        <h3>2. Phương trình cộng dồn minh bạch 100% (Zero-Blackbox)</h3>
+        <div class="equation-box">
+          <div id="equation-terms" class="equation-terms"></div>
+          <div id="equation-verify" class="eq-verify"></div>
+        </div>
 
-      <h3>Dấu hiệu cấu trúc nổi bật</h3>
+        <h3>3. Biểu đồ cân bằng hai chiều (Kéo về An toàn ↔ Kéo về Lừa đảo)</h3>
+        <div class="waterfall-grid">
+          <div class="wf-col">
+            <p class="wf-title wf-title-safe">Kéo về AN TOÀN (−Δz)</p>
+            <div id="wf-safe"></div>
+          </div>
+          <div class="wf-col">
+            <p class="wf-title wf-title-risk">Kéo về LỪA ĐẢO (+Δz)</p>
+            <div id="wf-risk"></div>
+          </div>
+        </div>
+      </div>
+
+      <h3>4. Cụm ký tự nổi bật theo hai chiều (Char N-gram TF-IDF)</h3>
+      <div class="ngram-columns">
+        <div>
+          <span class="samples-title">Kéo về Lừa đảo (+):</span>
+          <div id="ngrams" class="ngram-chips"></div>
+        </div>
+        <div>
+          <span class="samples-title">Kéo về An toàn (−):</span>
+          <div id="safe-ngrams" class="ngram-chips"></div>
+        </div>
+      </div>
+
+      <details id="audit-details" class="audit-details">
+        <summary>Xem bảng kiểm toán đầy đủ 24 đặc trưng (Giá trị x, TB μ, Z-score, Trọng số w, Đóng góp w·z)</summary>
+        <div class="table-wrap">
+          <table class="batch-table audit-table">
+            <thead>
+              <tr>
+                <th>Đặc trưng (24 chiều)</th>
+                <th>Giá trị (x)</th>
+                <th>TB mẫu (μ)</th>
+                <th>Z-score</th>
+                <th>Trọng số (w)</th>
+                <th>Đóng góp log-odds</th>
+              </tr>
+            </thead>
+            <tbody id="audit-tbody"></tbody>
+          </table>
+        </div>
+      </details>
+
+      <h3>5. Dấu hiệu cấu trúc nổi bật</h3>
       <ul id="signals" class="signals-list"></ul>
 
-      <h3>Đường đi giải thích tiếng Việt (Cây quyết định thay thế chưng cất từ Hybrid)</h3>
+      <h3>6. Đường đi giải thích tiếng Việt (Cây quyết định thay thế chưng cất từ Hybrid)</h3>
       <ol id="reasons" class="reasons-list"></ol>
 
       <p id="caution" class="caution"></p>
     </section>
 
     <section id="batch-result" class="panel" aria-live="polite" hidden>
-      <h2>Kết quả phân tích hàng loạt</h2>
+      <h2 id="batch-title">Kết quả phân tích hàng loạt</h2>
       <p id="batch-summary" class="muted"></p>
       <div class="table-wrap">
         <table class="batch-table">
@@ -105,6 +179,7 @@
               <th>Tên miền gốc (eTLD+1)</th>
               <th>Mức cảnh báo</th>
               <th>Điểm DT / RF / Hybrid</th>
+              <th>Chi tiết</th>
             </tr>
           </thead>
           <tbody id="batch-tbody"></tbody>
@@ -112,40 +187,104 @@
       </div>
     </section>
 
-    <footer>Sản phẩm nghiên cứu thử nghiệm · Phân tích ngoại tuyến · Không thay thế xác minh qua kênh chính thức</footer>
+    <section id="benchmark-panel" class="panel benchmark-panel" aria-live="polite" hidden>
+      <h2>Báo cáo đối chứng thực nghiệm &amp; minh bạch mô hình</h2>
+      <p id="bench-summary" class="muted">Đang tải dữ liệu đối chứng…</p>
+
+      <h3>Bảng đối chứng 8 mô hình (5-fold CV theo eTLD+1 &amp; tập độc lập vn_eval)</h3>
+      <div class="table-wrap">
+        <table class="batch-table">
+          <thead>
+            <tr>
+              <th>Mô hình</th>
+              <th>CV F1 (Phishing)</th>
+              <th>CV PR-AUC</th>
+              <th>CV ROC-AUC</th>
+              <th>Recall @ 5% FPR</th>
+              <th>VN-Eval F1</th>
+              <th>VN-Eval PR-AUC</th>
+            </tr>
+          </thead>
+          <tbody id="bench-models-tbody"></tbody>
+        </table>
+      </div>
+
+      <h3>Kiểm thử 12 tình huống biên Việt Nam (Stress Suite — Hybrid VN + Char N-gram)</h3>
+      <div id="stress-grid" class="stress-grid"></div>
+
+      <h3>4 Biểu đồ đánh giá thực nghiệm</h3>
+      <div id="figures-grid" class="figures-grid"></div>
+    </section>
+
+    <footer>Sản phẩm nghiên cứu thử nghiệm · Phân tích ngoại tuyến Zero-Blackbox · Không thay thế xác minh qua kênh chính thức</footer>
   </main>
 
   <script>
     const tabSingle = document.getElementById('tab-single');
+    const tabMessage = document.getElementById('tab-message');
     const tabBatch = document.getElementById('tab-batch');
+    const tabBenchmark = document.getElementById('tab-benchmark');
     const paneSingle = document.getElementById('pane-single');
+    const paneMessage = document.getElementById('pane-message');
     const paneBatch = document.getElementById('pane-batch');
+    const paneBenchmark = document.getElementById('pane-benchmark');
+
     const urlInput = document.getElementById('url-input');
+    const msgInput = document.getElementById('message-input');
     const batchInput = document.getElementById('batch-input');
     const analyzeBtn = document.getElementById('analyze-button');
+    const msgBtn = document.getElementById('message-button');
     const batchBtn = document.getElementById('batch-button');
+
     const resultBox = document.getElementById('result');
     const batchResultBox = document.getElementById('batch-result');
+    const benchmarkPanel = document.getElementById('benchmark-panel');
     const messageEl = document.getElementById('message');
 
+    let BENCHMARK_LOADED = false;
+
     function setTab(mode) {
-      const isSingle = mode === 'single';
-      tabSingle.classList.toggle('active', isSingle);
-      tabBatch.classList.toggle('active', !isSingle);
-      tabSingle.setAttribute('aria-selected', String(isSingle));
-      tabBatch.setAttribute('aria-selected', String(!isSingle));
-      paneSingle.hidden = !isSingle;
-      paneBatch.hidden = isSingle;
+      const modes = {
+        single: [tabSingle, paneSingle],
+        message: [tabMessage, paneMessage],
+        batch: [tabBatch, paneBatch],
+        benchmark: [tabBenchmark, paneBenchmark],
+      };
+      Object.entries(modes).forEach(([k, [tab, pane]]) => {
+        const active = k === mode;
+        tab.classList.toggle('active', active);
+        tab.setAttribute('aria-selected', String(active));
+        pane.hidden = !active;
+      });
       messageEl.textContent = '';
+      if (mode === 'benchmark') {
+        resultBox.hidden = true;
+        batchResultBox.hidden = true;
+        benchmarkPanel.hidden = false;
+        loadBenchmarkReport();
+      } else {
+        benchmarkPanel.hidden = true;
+      }
     }
 
     tabSingle.addEventListener('click', () => setTab('single'));
+    tabMessage.addEventListener('click', () => setTab('message'));
     tabBatch.addEventListener('click', () => setTab('batch'));
+    tabBenchmark.addEventListener('click', () => setTab('benchmark'));
 
-    document.querySelectorAll('.sample-btn').forEach((btn) => {
+    document.querySelectorAll('.sample-btn:not(.msg-sample-btn)').forEach((btn) => {
       btn.addEventListener('click', () => {
         urlInput.value = btn.dataset.url || '';
         setTab('single');
+        analyzeBtn.click();
+      });
+    });
+
+    document.querySelectorAll('.msg-sample-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        msgInput.value = btn.dataset.msg || '';
+        setTab('message');
+        msgBtn.click();
       });
     });
 
@@ -160,20 +299,182 @@
       return val !== null && val !== undefined ? `${(val * 100).toFixed(1)}%` : '—';
     }
 
-    function fillNgrams(items) {
-      const box = document.getElementById('ngrams');
+    function fmtSigned(val, digits = 3) {
+      if (val === null || val === undefined) return '—';
+      const n = Number(val);
+      return `${n >= 0 ? '+' : ''}${n.toFixed(digits)}`;
+    }
+
+    function renderAnatomy(anatomy) {
+      const strip = document.getElementById('anatomy-strip');
+      const alerts = document.getElementById('anatomy-alerts');
+      strip.replaceChildren();
+      alerts.replaceChildren();
+      if (!anatomy) return;
+
+      const addSeg = (label, text, status, isCore = false) => {
+        if (!text) return;
+        const box = document.createElement('div');
+        box.className = `anatomy-seg anatomy-${status || 'neutral'}${isCore ? ' anatomy-core' : ''}`;
+        const sm = document.createElement('small');
+        sm.textContent = label;
+        const span = document.createElement('span');
+        span.textContent = text;
+        box.append(sm, span);
+        strip.appendChild(box);
+      };
+
+      addSeg('Giao thức', `${anatomy.scheme}://`, anatomy.scheme_status);
+      if (anatomy.userinfo) addSeg('Userinfo (@)', `${anatomy.userinfo}@`, 'danger');
+      if (anatomy.subdomain) addSeg('Miền con', `${anatomy.subdomain}.`, anatomy.subdomain_status);
+      addSeg('Tên miền gốc (eTLD+1)', anatomy.registered_domain, anatomy.registered_domain_status, true);
+      if (anatomy.port) addSeg('Cổng', `:${anatomy.port}`, anatomy.port_status);
+      if (anatomy.path && anatomy.path !== '/') addSeg('Đường dẫn', anatomy.path, anatomy.path_query_status);
+      else if (anatomy.path === '/') addSeg('Đường dẫn', '/', 'neutral');
+      if (anatomy.query) addSeg('Truy vấn', `?${anatomy.query}`, anatomy.path_query_status);
+
+      if (anatomy.brand_note) {
+        const pill = document.createElement('span');
+        pill.className = 'anatomy-alert-pill';
+        pill.textContent = anatomy.brand_note;
+        alerts.appendChild(pill);
+      }
+      if (anatomy.is_idn) {
+        const pill = document.createElement('span');
+        pill.className = 'anatomy-idn-pill';
+        pill.textContent = `Punycode ASCII: ${anatomy.ascii_host}`;
+        alerts.appendChild(pill);
+      }
+    }
+
+    function renderZeroBlackbox(zbb) {
+      const section = document.getElementById('zbb-section');
+      const eqTerms = document.getElementById('equation-terms');
+      const eqVerify = document.getElementById('equation-verify');
+      const wfSafe = document.getElementById('wf-safe');
+      const wfRisk = document.getElementById('wf-risk');
+      const auditTbody = document.getElementById('audit-tbody');
+
+      eqTerms.replaceChildren();
+      wfSafe.replaceChildren();
+      wfRisk.replaceChildren();
+      auditTbody.replaceChildren();
+
+      if (!zbb || !zbb.summary) {
+        section.hidden = true;
+        return;
+      }
+      section.hidden = false;
+      const s = zbb.summary;
+
+      const makeTerm = (text) => {
+        const sp = document.createElement('span');
+        sp.className = 'eq-pill';
+        sp.textContent = text;
+        return sp;
+      };
+      const makeOp = (op) => {
+        const sp = document.createElement('span');
+        sp.className = 'eq-op';
+        sp.textContent = op;
+        return sp;
+      };
+      eqTerms.append(
+        makeTerm(`Gốc b = ${fmtSigned(s.intercept)}`),
+        makeOp('+'),
+        makeTerm(`24 đặc trưng VN = ${fmtSigned(s.numeric_total)}`),
+        makeOp('+'),
+        makeTerm(`Char N-gram (${s.active_ngram_count} cụm) = ${fmtSigned(s.char_ngram_total)}`),
+        makeOp('='),
+        makeTerm(`z = ${fmtSigned(s.total_logit)}`),
+        makeOp('→'),
+        makeTerm(`σ(z) = ${(s.reconstructed_prob * 100).toFixed(2)}%`)
+      );
+      eqVerify.textContent =
+        `✓ Khôi phục chính xác 100% từ trọng số gốc (sai số số học = ${s.verification_error.toExponential(2)} · Zero-Blackbox)`;
+
+      const allTop = [...(zbb.top_safe_factors || []), ...(zbb.top_risk_factors || [])];
+      const maxAbs = Math.max(0.05, ...allTop.map((x) => Math.abs(x.contribution)));
+
+      const renderCol = (container, items, isRisk) => {
+        if (!items || !items.length) {
+          const p = document.createElement('p');
+          p.className = 'muted';
+          p.textContent = isRisk ? 'Không có yếu tố kéo tăng nguy cơ.' : 'Không có yếu tố kéo giảm nguy cơ.';
+          container.appendChild(p);
+          return;
+        }
+        items.forEach((item) => {
+          const row = document.createElement('div');
+          row.className = 'wf-row';
+          const meta = document.createElement('div');
+          meta.className = 'wf-meta';
+          const lbl = document.createElement('span');
+          lbl.className = 'wf-label';
+          lbl.textContent = item.label;
+          const val = document.createElement('span');
+          val.className = `wf-val ${isRisk ? 'pos-val' : 'neg-val'}`;
+          val.textContent = fmtSigned(item.contribution);
+          meta.append(lbl, val);
+
+          const detail = document.createElement('div');
+          detail.className = 'wf-detail';
+          detail.textContent = item.detail;
+
+          const track = document.createElement('div');
+          track.className = 'wf-track';
+          const bar = document.createElement('div');
+          bar.className = isRisk ? 'wf-bar-risk' : 'wf-bar-safe';
+          bar.style.width = `${Math.min(100, Math.max(4, (Math.abs(item.contribution) / maxAbs) * 100))}%`;
+          track.appendChild(bar);
+          row.append(meta, detail, track);
+          container.appendChild(row);
+        });
+      };
+
+      renderCol(wfSafe, zbb.top_safe_factors, false);
+      renderCol(wfRisk, zbb.top_risk_factors, true);
+
+      (zbb.all_numeric_contributions || []).forEach((item) => {
+        const tr = document.createElement('tr');
+        const tdName = document.createElement('td');
+        tdName.textContent = `${item.label_vi} (${item.feature})`;
+        const tdVal = document.createElement('td');
+        tdVal.className = 'num-cell';
+        tdVal.textContent = item.value;
+        const tdMean = document.createElement('td');
+        tdMean.className = 'num-cell';
+        tdMean.textContent = item.train_mean;
+        const tdZ = document.createElement('td');
+        tdZ.className = 'num-cell';
+        tdZ.textContent = fmtSigned(item.z_score, 2);
+        const tdW = document.createElement('td');
+        tdW.className = 'num-cell';
+        tdW.textContent = fmtSigned(item.weight, 3);
+        const tdC = document.createElement('td');
+        tdC.className = `num-cell ${item.contribution > 0 ? 'pos-val' : item.contribution < 0 ? 'neg-val' : ''}`;
+        tdC.textContent = fmtSigned(item.contribution, 4);
+        tr.append(tdName, tdVal, tdMean, tdZ, tdW, tdC);
+        auditTbody.appendChild(tr);
+      });
+    }
+
+    function fillNgrams(boxId, items, safeMode = false) {
+      const box = document.getElementById(boxId);
       box.replaceChildren();
       if (!items || !items.length) {
         const span = document.createElement('span');
         span.className = 'muted';
-        span.textContent = 'Không có cụm ký tự nổi bật theo chiều phishing.';
+        span.textContent = safeMode
+          ? 'Không có cụm ký tự kéo về an toàn.'
+          : 'Không có cụm ký tự kéo về phishing.';
         box.appendChild(span);
         return;
       }
       items.forEach((item) => {
         const chip = document.createElement('span');
-        chip.className = 'ngram-chip';
-        chip.textContent = `"${item.ngram}" (+${item.contribution.toFixed(2)})`;
+        chip.className = `ngram-chip${safeMode ? ' ngram-chip-safe' : ''}`;
+        chip.textContent = `"${item.ngram}" (${fmtSigned(item.contribution, 2)})`;
         box.appendChild(chip);
       });
     }
@@ -207,6 +508,93 @@
       });
     }
 
+    function renderSingleResult(data) {
+      const badge = document.getElementById('risk-badge');
+      badge.textContent = riskBadgeText(data.risk_level);
+      badge.className = `badge badge-${data.risk_level}`;
+      document.getElementById('reg-domain').textContent = `Tên miền gốc (eTLD+1): ${data.registered_domain}`;
+      document.getElementById('risk').textContent = data.risk_label;
+      document.getElementById('disagreement-note').hidden = Boolean(data.model_agreement);
+
+      renderAnatomy(data.anatomy);
+      document.getElementById('score-hybrid').textContent = fmtPct(data.hybrid_score);
+      document.getElementById('score-rf').textContent = fmtPct(data.ensemble_score);
+      document.getElementById('score-dt').textContent = `${fmtPct(data.phishing_score)} / ${fmtPct(data.surrogate_score)}`;
+
+      const snap = data.feature_snapshot || {};
+      document.getElementById('snapshot-bar').textContent =
+        `Độ dài URL: ${snap.url_length ?? '—'} · Miền con thực: ${snap.subdomain_count ?? '—'} · ` +
+        `Entropy host: ${snap.host_entropy ?? '—'} · Độ giống thương hiệu: ${snap.brand_typosquat_similarity !== undefined ? `${(snap.brand_typosquat_similarity * 100).toFixed(0)}%` : '—'} · ` +
+        `Thời gian suy luận: ${data.latency_ms !== undefined ? `${data.latency_ms} ms` : '—'}`;
+
+      renderZeroBlackbox(data.zero_blackbox);
+      fillNgrams('ngrams', data.suspicious_ngrams, false);
+      fillNgrams('safe-ngrams', data.safe_ngrams, true);
+      fillSignals(data.signals);
+      fillReasons(data.reasons);
+      document.getElementById('caution').textContent = data.caution;
+
+      resultBox.hidden = false;
+    }
+
+    function renderBatchRows(titleText, data) {
+      document.getElementById('batch-title').textContent = titleText;
+      if (data.message && (!data.results || !data.results.length)) {
+        document.getElementById('batch-summary').textContent = data.message;
+        document.getElementById('batch-tbody').replaceChildren();
+        batchResultBox.hidden = false;
+        return;
+      }
+      const sum = data.summary;
+      document.getElementById('batch-summary').textContent =
+        `Tổng ${data.results.length} URL · Nguy cơ cao: ${sum.high} · Cần kiểm tra thêm: ${sum.medium} · Nguy cơ thấp: ${sum.low} · Lỗi: ${sum.error}`;
+
+      const tbody = document.getElementById('batch-tbody');
+      tbody.replaceChildren();
+      data.results.forEach((item) => {
+        const tr = document.createElement('tr');
+        const tdUrl = document.createElement('td');
+        tdUrl.className = 'mono-cell';
+        tdUrl.textContent = item.url;
+
+        const tdDom = document.createElement('td');
+        tdDom.textContent = item.registered_domain || '—';
+
+        const tdRisk = document.createElement('td');
+        const span = document.createElement('span');
+        span.className = `badge badge-${item.risk_level}`;
+        span.textContent = item.error ? `LỖI: ${item.error}` : riskBadgeText(item.risk_level);
+        tdRisk.appendChild(span);
+
+        const tdScore = document.createElement('td');
+        tdScore.textContent = item.error
+          ? '—'
+          : `${fmtPct(item.phishing_score)} / ${fmtPct(item.ensemble_score)} / ${fmtPct(item.hybrid_score)}`;
+
+        const tdAct = document.createElement('td');
+        if (!item.error) {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'mini-btn';
+          btn.textContent = 'Xem giải phẫu';
+          btn.addEventListener('click', () => {
+            urlInput.value = item.url;
+            setTab('single');
+            renderSingleResult(item);
+            resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          });
+          tdAct.appendChild(btn);
+        } else {
+          tdAct.textContent = '—';
+        }
+
+        tr.append(tdUrl, tdDom, tdRisk, tdScore, tdAct);
+        tbody.appendChild(tr);
+      });
+
+      batchResultBox.hidden = false;
+    }
+
     async function loadModelInfo() {
       const badge = document.getElementById('model-badge');
       const meta = document.getElementById('model-meta');
@@ -219,7 +607,7 @@
           meta.textContent = info.message;
           return;
         }
-        badge.textContent = 'Sẵn sàng kiểm tra';
+        badge.textContent = 'Sẵn sàng kiểm tra (Zero-Blackbox)';
         badge.className = 'badge badge-low';
         const dtF1 = info.decision_tree_f1 ? `${(info.decision_tree_f1.mean * 100).toFixed(1)}%` : 'N/A';
         const hyF1 = info.hybrid_f1 ? `${(info.hybrid_f1.mean * 100).toFixed(1)}%` : 'N/A';
@@ -228,10 +616,104 @@
         meta.textContent =
           `Dữ liệu: ${info.unique_urls} URL / ${info.unique_registered_domains} eTLD+1 · ` +
           `${info.feature_count_total} đặc trưng · 5-fold F1: DT ${dtF1}, Hybrid ${hyF1} (PR-AUC ${prAuc}) · ` +
-          `Độ trung thực Surrogate Tree: ${surrFid}.`;
+          `Surrogate Fidelity: ${surrFid}.`;
       } catch {
         badge.textContent = 'Không đọc được thông tin';
         badge.className = 'badge badge-medium';
+      }
+    }
+
+    async function loadBenchmarkReport() {
+      if (BENCHMARK_LOADED) return;
+      const sumEl = document.getElementById('bench-summary');
+      const modelsTbody = document.getElementById('bench-models-tbody');
+      const stressGrid = document.getElementById('stress-grid');
+      const figGrid = document.getElementById('figures-grid');
+      try {
+        const res = await fetch('/evaluation-report');
+        const payload = await res.json();
+        if (!payload.available) {
+          sumEl.textContent = 'Chưa tìm thấy báo cáo reports/latest_evaluation.json.';
+          return;
+        }
+        BENCHMARK_LOADED = true;
+        const rep = payload.report;
+        const ds = rep.dataset_summary || {};
+        const abl = rep.ablation_vn_features || {};
+        const dtDelta = abl.decision_tree ? abl.decision_tree.delta_f1_phishing : 0;
+        const rfDelta = abl.random_forest ? abl.random_forest.delta_f1_phishing : 0;
+        sumEl.textContent =
+          `Tập chính: ${ds.unique_urls} URL (${ds.unique_registered_domains} miền eTLD+1) · ` +
+          `Ablation 16→24 đặc trưng VN: +${(dtDelta * 100).toFixed(2)}% F1 (DT), +${(rfDelta * 100).toFixed(2)}% F1 (RF) · ` +
+          `VN-Eval độc lập: ${(rep.vn_eval || {}).rows_after_domain_dedup || 0} URL.`;
+
+        modelsTbody.replaceChildren();
+        const cv = rep.cv_models || {};
+        const vn = (rep.vn_eval || {}).models || {};
+        Object.entries(cv).forEach(([name, m]) => {
+          const v = vn[name] || {};
+          const tr = document.createElement('tr');
+          const cells = [
+            name,
+            m.f1_phishing ? m.f1_phishing.mean.toFixed(4) : '—',
+            m.pr_auc ? m.pr_auc.mean.toFixed(4) : '—',
+            m.roc_auc ? m.roc_auc.mean.toFixed(4) : '—',
+            m.recall_at_fpr_5pct !== undefined ? Number(m.recall_at_fpr_5pct).toFixed(4) : '—',
+            v.f1_phishing !== undefined ? Number(v.f1_phishing).toFixed(4) : '—',
+            v.pr_auc !== undefined ? Number(v.pr_auc).toFixed(4) : '—',
+          ];
+          cells.forEach((txt, idx) => {
+            const td = document.createElement('td');
+            td.textContent = txt;
+            if (idx > 0) td.className = 'num-cell';
+            if (name === 'hybrid_vn_char_lr') td.style.fontWeight = '700';
+            tr.appendChild(td);
+          });
+          modelsTbody.appendChild(tr);
+        });
+
+        stressGrid.replaceChildren();
+        const stressCases = (rep.stress_suite || {}).cases || [];
+        stressCases.forEach((c) => {
+          const hybPred = (c.predictions || {}).hybrid_vn_char_lr;
+          const ok = hybPred === c.expected_label;
+          const card = document.createElement('div');
+          card.className = 'stress-card';
+          const badge = document.createElement('span');
+          badge.className = `badge ${ok ? 'badge-low' : 'badge-high'}`;
+          badge.textContent = ok ? 'ĐẠT' : 'LỆCH';
+          const sc = document.createElement('strong');
+          sc.textContent = ` ${c.scenario}`;
+          const u = document.createElement('div');
+          u.className = 'stress-url';
+          u.textContent = c.defanged_url;
+          const meta = document.createElement('div');
+          meta.className = 'muted';
+          meta.textContent = `Chuẩn=${c.expected_label} | Hybrid=${hybPred} | RF=${(c.predictions || {}).random_forest} | DT=${(c.predictions || {}).decision_tree}`;
+          card.append(badge, sc, u, meta);
+          stressGrid.appendChild(card);
+        });
+
+        figGrid.replaceChildren();
+        const captions = {
+          'model_comparison.png': 'Hình 1: So sánh 8 mô hình (5-fold CV theo eTLD+1)',
+          'roc_pr_curves.png': 'Hình 2: Đường cong ROC và Precision-Recall',
+          'ablation_vn_features.png': 'Hình 3: Đóng góp nhóm 24 đặc trưng Việt Nam (Ablation)',
+          'confusion_matrix_comparison.png': 'Hình 4: Ma trận nhầm lẫn trên các mô hình chính',
+        };
+        (payload.available_figures || []).forEach((fname) => {
+          const fig = document.createElement('figure');
+          fig.className = 'figure-card';
+          const img = document.createElement('img');
+          img.src = `/reports/figures/${fname}`;
+          img.alt = captions[fname] || fname;
+          const cap = document.createElement('figcaption');
+          cap.textContent = captions[fname] || fname;
+          fig.append(img, cap);
+          figGrid.appendChild(fig);
+        });
+      } catch {
+        sumEl.textContent = 'Không tải được báo cáo thực nghiệm.';
       }
     }
 
@@ -247,30 +729,26 @@
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Không thể phân tích URL.');
+        renderSingleResult(data);
+        messageEl.textContent = '';
+      } catch (error) {
+        messageEl.textContent = error.message;
+      }
+    });
 
-        const badge = document.getElementById('risk-badge');
-        badge.textContent = riskBadgeText(data.risk_level);
-        badge.className = `badge badge-${data.risk_level}`;
-        document.getElementById('reg-domain').textContent = `Tên miền gốc (eTLD+1): ${data.registered_domain}`;
-        document.getElementById('risk').textContent = data.risk_label;
-        document.getElementById('disagreement-note').hidden = Boolean(data.model_agreement);
-
-        document.getElementById('score-dt').textContent = fmtPct(data.phishing_score);
-        document.getElementById('score-rf').textContent = fmtPct(data.ensemble_score);
-        document.getElementById('score-hybrid').textContent = fmtPct(data.hybrid_score);
-
-        const snap = data.feature_snapshot || {};
-        document.getElementById('snapshot-bar').textContent =
-          `Độ dài URL: ${snap.url_length ?? '—'} · Miền con thực: ${snap.subdomain_count ?? '—'} · ` +
-          `Entropy host: ${snap.host_entropy ?? '—'} · Độ giống thương hiệu: ${snap.brand_typosquat_similarity !== undefined ? `${(snap.brand_typosquat_similarity * 100).toFixed(0)}%` : '—'} · ` +
-          `Thời gian suy luận: ${data.latency_ms !== undefined ? `${data.latency_ms} ms` : '—'}`;
-
-        fillNgrams(data.suspicious_ngrams);
-        fillSignals(data.signals);
-        fillReasons(data.reasons);
-        document.getElementById('caution').textContent = data.caution;
-
-        resultBox.hidden = false;
+    msgBtn.addEventListener('click', async () => {
+      resultBox.hidden = true;
+      batchResultBox.hidden = true;
+      messageEl.textContent = 'Đang bóc tách URL và phân tích ngoại tuyến…';
+      try {
+        const response = await fetch('/analyze-message', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text: msgInput.value })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Không thể phân tích tin nhắn.');
+        renderBatchRows('Kết quả bóc tách & quét URL từ tin nhắn', data);
         messageEl.textContent = '';
       } catch (error) {
         messageEl.textContent = error.message;
@@ -290,38 +768,7 @@
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Không thể phân tích danh sách.');
-
-        const sum = data.summary;
-        document.getElementById('batch-summary').textContent =
-          `Tổng ${data.results.length} URL · Nguy cơ cao: ${sum.high} · Cần kiểm tra thêm: ${sum.medium} · Nguy cơ thấp: ${sum.low} · Lỗi: ${sum.error}`;
-
-        const tbody = document.getElementById('batch-tbody');
-        tbody.replaceChildren();
-        data.results.forEach((item) => {
-          const tr = document.createElement('tr');
-          const tdUrl = document.createElement('td');
-          tdUrl.className = 'mono-cell';
-          tdUrl.textContent = item.url;
-
-          const tdDom = document.createElement('td');
-          tdDom.textContent = item.registered_domain || '—';
-
-          const tdRisk = document.createElement('td');
-          const span = document.createElement('span');
-          span.className = `badge badge-${item.risk_level}`;
-          span.textContent = item.error ? `LỖI: ${item.error}` : riskBadgeText(item.risk_level);
-          tdRisk.appendChild(span);
-
-          const tdScore = document.createElement('td');
-          tdScore.textContent = item.error
-            ? '—'
-            : `${fmtPct(item.phishing_score)} / ${fmtPct(item.ensemble_score)} / ${fmtPct(item.hybrid_score)}`;
-
-          tr.append(tdUrl, tdDom, tdRisk, tdScore);
-          tbody.appendChild(tr);
-        });
-
-        batchResultBox.hidden = false;
+        renderBatchRows('Kết quả phân tích hàng loạt', data);
         messageEl.textContent = '';
       } catch (error) {
         messageEl.textContent = error.message;

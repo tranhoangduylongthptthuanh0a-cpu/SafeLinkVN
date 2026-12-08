@@ -6,7 +6,7 @@ from pathlib import Path
 import threading
 import time
 
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, abort, jsonify, render_template, request, send_from_directory
 import joblib
 
 from feature_extraction import (
@@ -14,7 +14,9 @@ from feature_extraction import (
     FEATURE_NAMES,
     build_human_signals,
     extract_features,
+    extract_urls_from_text,
     get_registered_domain,
+    inspect_url_anatomy,
 )
 import models as _custom_models  # noqa: F401  # Ensures custom estimators resolve under joblib.load
 
@@ -22,6 +24,12 @@ import models as _custom_models  # noqa: F401  # Ensures custom estimators resol
 ROOT = Path(__file__).resolve().parent
 DEFAULT_MODEL_PATH = ROOT / "model.joblib"
 DEFAULT_REPORT_PATH = ROOT / "reports" / "latest_evaluation.json"
+ALLOWED_FIGURES = {
+    "model_comparison.png",
+    "roc_pr_curves.png",
+    "confusion_matrix_comparison.png",
+    "ablation_vn_features.png",
+}
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
@@ -109,10 +117,11 @@ def _predict_pos_prob(clf, X_input) -> float:
 
 
 def analyze_single_url(url: str, bundle: dict) -> dict:
-    """Analyze a single URL string offline using Decision Tree, Surrogate, Random Forest, and Hybrid models."""
+    """Analyze a single URL string offline with exact Zero-Blackbox attribution."""
     t0 = time.perf_counter()
     features = extract_features(url)
-    reg_domain = get_registered_domain(url)
+    anatomy = inspect_url_anatomy(url)
+    reg_domain = str(anatomy["registered_domain"])
     model_features = bundle.get("feature_names") or FEATURE_NAMES
     vector = [features[name] for name in model_features]
     clean_url = url.strip()
@@ -130,9 +139,13 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
         h_classes = list(hybrid_model.classes_)
         hybrid_score = float(hybrid_probs[h_classes.index(1)]) if 1 in h_classes else 0.0
         suspicious_ngrams = hybrid_model.explain_suspicious_ngrams(clean_url, top_k=5)
+        zero_blackbox = hybrid_model.explain_zero_blackbox(clean_url, X_num=[vector], top_k=8)
+        safe_ngrams = zero_blackbox["safe_ngrams"]
     else:
         hybrid_score = None
         suspicious_ngrams = []
+        zero_blackbox = None
+        safe_ngrams = []
 
     primary_score = (
         hybrid_score
@@ -185,6 +198,9 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
         "reasons": explain_tree_path_vi(surrogate_model, vector, model_features),
         "signals": build_human_signals(features),
         "suspicious_ngrams": suspicious_ngrams,
+        "safe_ngrams": safe_ngrams,
+        "anatomy": anatomy,
+        "zero_blackbox": zero_blackbox,
         "latency_ms": latency_ms,
         "feature_snapshot": {
             "url_length": int(features["url_length"]),
@@ -256,6 +272,74 @@ def analyze_batch():
             results.append({"url": url, "error": str(exc), "risk_level": "error"})
 
     return jsonify({"results": results, "summary": counts})
+
+
+@app.post("/analyze-message")
+def analyze_message():
+    payload = request.get_json(silent=True) or {}
+    text = payload.get("text", "")
+    if not isinstance(text, str) or not text.strip():
+        return jsonify({"error": "Hãy dán nội dung tin nhắn hoặc văn bản có chứa URL."}), 400
+    if len(text) > 8000:
+        return jsonify({"error": "Nội dung tin nhắn tối đa 8000 ký tự."}), 400
+
+    bundle = _load_model_bundle()
+    if bundle is None:
+        return (
+            jsonify({
+                "error": "Mô hình chưa được huấn luyện. Hãy chuẩn bị dữ liệu có nguồn và chạy train_model.py."
+            }),
+            503,
+        )
+
+    extracted = extract_urls_from_text(text, max_urls=20)
+    if not extracted:
+        return jsonify({
+            "extracted_urls": [],
+            "results": [],
+            "summary": {"high": 0, "medium": 0, "low": 0, "error": 0},
+            "message": "Không tìm thấy đường dẫn http:// hoặc https:// nào trong đoạn tin nhắn.",
+        })
+
+    results = []
+    counts = {"high": 0, "medium": 0, "low": 0, "error": 0}
+    for url in extracted:
+        try:
+            item = analyze_single_url(url, bundle)
+            counts[item["risk_level"]] += 1
+            results.append(item)
+        except ValueError as exc:
+            counts["error"] += 1
+            results.append({"url": url, "error": str(exc), "risk_level": "error"})
+
+    return jsonify({"extracted_urls": extracted, "results": results, "summary": counts})
+
+
+@app.get("/evaluation-report")
+def evaluation_report():
+    report_path = Path(app.config["REPORT_PATH"])
+    if not report_path.exists():
+        return jsonify({"available": False, "available_figures": []})
+    data = json.loads(report_path.read_text(encoding="utf-8"))
+    figures_dir = report_path.parent / "figures"
+    available_figures = sorted(
+        name for name in ALLOWED_FIGURES if (figures_dir / name).exists()
+    )
+    return jsonify({
+        "available": True,
+        "report": data,
+        "available_figures": available_figures,
+    })
+
+
+@app.get("/reports/figures/<filename>")
+def evaluation_figure(filename: str):
+    if filename not in ALLOWED_FIGURES:
+        abort(404)
+    figures_dir = Path(app.config["REPORT_PATH"]).parent / "figures"
+    if not (figures_dir / filename).exists():
+        abort(404)
+    return send_from_directory(figures_dir, filename)
 
 
 @app.get("/model-info")

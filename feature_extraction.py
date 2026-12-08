@@ -612,3 +612,107 @@ def build_human_signals(features: dict[str, float]) -> list[dict[str, str]]:
             "text": "Hậu tố thuộc hệ thống .gov.vn hoặc .edu.vn (vẫn cần kiểm tra chính xác tên miền gốc).",
         })
     return signals
+
+
+_URL_EXTRACT_PATTERN = re.compile(r"https?://[^\s<>\"']+", re.IGNORECASE)
+_TRAILING_PUNCT = ".,;:!?)]}>»”’'\""
+
+
+def inspect_url_anatomy(url: str) -> dict[str, object]:
+    """Break a URL into visually color-coded structural segments offline."""
+    value = validate_url_text(url)
+    parsed = urlsplit(value)
+    host = (parsed.hostname or "").lower().rstrip(".")
+    parts = parse_domain_parts(host)
+    features = extract_features(value)
+    subdomain = str(parts["subdomain"])
+    registered_domain = str(parts["registered_domain"])
+    suffix = str(parts["suffix"])
+    port = parsed.port
+    ascii_host = host.encode("idna").decode("ascii").lower()
+    userinfo = parsed.netloc.rsplit("@", 1)[0] if "@" in parsed.netloc else ""
+
+    brand_note = ""
+    if (
+        features["brand_in_host_wrong_domain"]
+        or features["brand_in_path_with_action"]
+        or features["brand_typosquat_similarity"] >= 0.75
+    ):
+        domain_variants = _deleet_variants(str(parts["domain"]) or host)
+        host_variants = _deleet_variants(host)
+        path_variants = _deleet_variants(f"{parsed.path}{parsed.query}")
+        best_brand = ""
+        best_sim = 0.0
+        for brand, official_set in VN_BRAND_OFFICIAL_DOMAINS.items():
+            if registered_domain in official_set:
+                continue
+            if any(_brand_matches_text(brand, v) for v in host_variants + path_variants):
+                best_brand = brand
+                best_sim = max(1.0, float(features["brand_typosquat_similarity"]))
+                break
+            for v in domain_variants:
+                sim = _normalized_similarity(v, brand)
+                if sim > best_sim:
+                    best_sim = sim
+                    best_brand = brand
+        if best_brand:
+            brand_note = (
+                f"Nghi giả mạo thương hiệu '{best_brand}' "
+                f"(mức tương đồng {round(best_sim * 100)}%)"
+            )
+
+    if features["host_is_ip"] or features["brand_in_host_wrong_domain"] or features["fake_gov_edu_pattern"] or features["brand_typosquat_similarity"] >= 0.75:
+        reg_status = "danger"
+    elif features["uses_shortener"] or features["has_punycode"]:
+        reg_status = "warn"
+    elif features["is_vn_official_tld"] or registered_domain in _ALL_OFFICIAL_DOMAINS:
+        reg_status = "safe"
+    else:
+        reg_status = "neutral"
+
+    if features["brand_in_path_with_action"] or features["fake_gov_edu_pattern"]:
+        pq_status = "danger"
+    elif features["has_suspicious_word"] or features["has_vn_suspicious_word"]:
+        pq_status = "warn"
+    else:
+        pq_status = "neutral"
+
+    return {
+        "normalized_url": value,
+        "scheme": parsed.scheme.lower(),
+        "scheme_status": "safe" if parsed.scheme.lower() == "https" else "warn",
+        "userinfo": userinfo,
+        "subdomain": subdomain,
+        "subdomain_status": "danger" if features["brand_in_host_wrong_domain"] and subdomain else "neutral",
+        "registered_domain": registered_domain,
+        "registered_domain_status": reg_status,
+        "suffix": suffix,
+        "port": str(port) if port is not None else "",
+        "port_status": "danger" if features["has_unusual_port"] else "neutral",
+        "path": parsed.path or "",
+        "query": parsed.query or "",
+        "path_query_status": pq_status,
+        "ascii_host": ascii_host,
+        "is_idn": ascii_host != host,
+        "brand_note": brand_note,
+    }
+
+
+def extract_urls_from_text(text: str, max_urls: int = 20) -> list[str]:
+    """Extract unique http(s) URLs from raw SMS/Zalo/email text without network calls."""
+    if not isinstance(text, str):
+        return []
+    found: list[str] = []
+    seen: set[str] = set()
+    for match in _URL_EXTRACT_PATTERN.findall(text):
+        cleaned = match.rstrip(_TRAILING_PUNCT)
+        try:
+            norm = validate_url_text(cleaned)
+        except ValueError:
+            continue
+        if norm not in seen:
+            seen.add(norm)
+            found.append(norm)
+            if len(found) >= max_urls:
+                break
+    return found

@@ -16,11 +16,14 @@ from feature_extraction import (
     FEATURE_NAMES,
     defang_url,
     extract_features,
+    extract_urls_from_text,
     get_registered_domain,
+    inspect_url_anatomy,
     parse_domain_parts,
     strip_scheme_for_ngram,
     validate_url_text,
 )
+import joblib
 import predict as predict_cli
 from prepare_dataset import prepare_dataset
 from train_model import train_and_evaluate
@@ -127,6 +130,31 @@ def test_validate_url_defang_and_strip_scheme():
     assert defang_url("https://vietc0mbank.xyz/dangnhap?a=1") == "hxxps://vietc0mbank[.]xyz/dangnhap?a=1"
     assert strip_scheme_for_ngram("HTTPS://NgânHàng.VN/Login") == "nganhang.vn/login"
     assert len(extract_features("https://example.com/a/b")) == len(FEATURE_NAMES) == 24
+
+    # URL anatomy and SMS message URL extraction
+    anat_idn = inspect_url_anatomy("https://ngânhàng.vn/dangnhap")
+    assert anat_idn["is_idn"] is True
+    assert anat_idn["ascii_host"].startswith("xn--")
+    assert anat_idn["registered_domain_status"] == "warn"
+
+    anat_gov = inspect_url_anatomy("https://dichvucong.gov.vn/p/home/dvc-trang-chu.html")
+    assert anat_gov["registered_domain_status"] == "safe"
+    assert anat_gov["brand_note"] == ""
+
+    anat_phish = inspect_url_anatomy("http://v1etcombank-login.xyz/xacminh")
+    assert anat_phish["registered_domain_status"] == "danger"
+    assert "vietcombank" in anat_phish["brand_note"]
+
+    sms = (
+        "Cảnh báo: Truy cập http://v1etcombank-login.xyz/xacminh! "
+        "Hoặc https://dichvucong.gov.vn/p/home/dvc-trang-chu.html, "
+        "lặp lại http://v1etcombank-login.xyz/xacminh."
+    )
+    extracted = extract_urls_from_text(sms)
+    assert extracted == [
+        "http://v1etcombank-login.xyz/xacminh",
+        "https://dichvucong.gov.vn/p/home/dvc-trang-chu.html",
+    ]
 
 
 def test_prepare_dataset_conflict_removal_dedup_manifest_and_bias(tmp_path: Path):
@@ -256,6 +284,36 @@ def test_train_and_evaluate_v2_end_to_end_and_flask_api(tmp_path: Path):
     assert isinstance(body["model_agreement"], bool)
     assert isinstance(body["suspicious_ngrams"], list)
     assert body["feature_snapshot"]["brand_typosquat_similarity"] >= 0.9
+    assert body["anatomy"]["registered_domain_status"] == "danger"
+    zbb = body["zero_blackbox"]
+    assert zbb is not None
+    assert len(zbb["all_numeric_contributions"]) == 24
+    s = zbb["summary"]
+    assert abs((s["intercept"] + s["numeric_total"] + s["char_ngram_total"]) - s["total_logit"]) < 1e-4
+    assert s["verification_error"] < 1e-6
+
+    # Direct Zero-Blackbox verification on saved Hybrid model
+    saved_bundle = joblib.load(model_path)
+    direct_zbb = saved_bundle["hybrid_model"].explain_zero_blackbox("https://dichvucong.gov.vn/p/home/dvc-trang-chu.html")
+    assert direct_zbb["summary"]["verification_error"] < 1e-6
+
+    # SMS message extraction endpoint
+    res_msg = client.post(
+        "/analyze-message",
+        json={"text": "Kiem tra VNeID tai https://dichvucong.gov.vn/ va http://v1etcombank-login.xyz/xacminh."},
+    )
+    assert res_msg.status_code == 200
+    msg_data = res_msg.get_json()
+    assert len(msg_data["extracted_urls"]) == 2
+    assert len(msg_data["results"]) == 2
+
+    # Evaluation report and whitelisted figure endpoints
+    res_eval = client.get("/evaluation-report")
+    assert res_eval.status_code == 200
+    assert res_eval.get_json()["available"] is True
+    assert "model_comparison.png" in res_eval.get_json()["available_figures"]
+    assert client.get("/reports/figures/model_comparison.png").status_code == 200
+    assert client.get("/reports/figures/not_allowed.png").status_code == 404
 
     res_batch = client.post(
         "/analyze-batch",
