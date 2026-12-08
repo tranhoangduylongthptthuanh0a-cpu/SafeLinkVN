@@ -1,0 +1,921 @@
+{
+  "note": "Kết quả tự sinh từ lần chạy thực nghiệm thật (v2.0); không có số liệu được điền sẵn.",
+  "trained_at": "2026-12-08T12:03:03.189457+00:00",
+  "split": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) by offline registered_domain (eTLD+1)",
+  "feature_count_total": 24,
+  "feature_count_base": 16,
+  "feature_names": [
+    "url_length",
+    "host_length",
+    "dot_count",
+    "hyphen_count",
+    "at_sign_count",
+    "digit_count",
+    "path_length",
+    "query_length",
+    "query_param_count",
+    "subdomain_count",
+    "uses_https",
+    "host_is_ip",
+    "has_punycode",
+    "has_suspicious_word",
+    "uses_shortener",
+    "has_unusual_port",
+    "has_vn_suspicious_word",
+    "is_vn_official_tld",
+    "brand_in_host_wrong_domain",
+    "brand_in_path_with_action",
+    "brand_typosquat_similarity",
+    "fake_gov_edu_pattern",
+    "host_entropy",
+    "path_query_entropy"
+  ],
+  "dataset_summary": {
+    "unique_urls": 15877,
+    "unique_registered_domains": 9464,
+    "benign_urls": 7790,
+    "phishing_urls": 8087,
+    "n_splits": 5
+  },
+  "cv_models": {
+    "majority_baseline": {
+      "precision_phishing": {
+        "mean": 0.5094,
+        "std": 0.0001
+      },
+      "recall_phishing": {
+        "mean": 1.0,
+        "std": 0.0
+      },
+      "f1_phishing": {
+        "mean": 0.6749,
+        "std": 0.0001
+      },
+      "balanced_accuracy": {
+        "mean": 0.5,
+        "std": 0.0
+      },
+      "roc_auc": {
+        "mean": 0.5,
+        "std": 0.0
+      },
+      "pr_auc": {
+        "mean": 0.5094,
+        "std": 0.0001
+      },
+      "recall_at_fpr_5pct": 0.0,
+      "recall_at_fpr_1pct": 0.0,
+      "oof_confusion_matrix_labels_0_then_1": [
+        [
+          0,
+          7790
+        ],
+        [
+          0,
+          8087
+        ]
+      ]
+    },
+    "rule_based_baseline": {
+      "precision_phishing": {
+        "mean": 0.9628,
+        "std": 0.0197
+      },
+      "recall_phishing": {
+        "mean": 0.1229,
+        "std": 0.0831
+      },
+      "f1_phishing": {
+        "mean": 0.2094,
+        "std": 0.1225
+      },
+      "balanced_accuracy": {
+        "mean": 0.5599,
+        "std": 0.0421
+      },
+      "roc_auc": {
+        "mean": 0.6633,
+        "std": 0.0525
+      },
+      "pr_auc": {
+        "mean": 0.6758,
+        "std": 0.0563
+      },
+      "recall_at_fpr_5pct": 0.3027,
+      "recall_at_fpr_1pct": 0.1229,
+      "oof_confusion_matrix_labels_0_then_1": [
+        [
+          7765,
+          25
+        ],
+        [
+          7093,
+          994
+        ]
+      ]
+    },
+    "decision_tree": {
+      "precision_phishing": {
+        "mean": 0.763,
+        "std": 0.0112
+      },
+      "recall_phishing": {
+        "mean": 0.8265,
+        "std": 0.0542
+      },
+      "f1_phishing": {
+        "mean": 0.7922,
+        "std": 0.0217
+      },
+      "balanced_accuracy": {
+        "mean": 0.7794,
+        "std": 0.0137
+      },
+      "roc_auc": {
+        "mean": 0.8525,
+        "std": 0.0173
+      },
+      "pr_auc": {
+        "mean": 0.8329,
+        "std": 0.0223
+      },
+      "recall_at_fpr_5pct": 0.4563,
+      "recall_at_fpr_1pct": 0.1739,
+      "oof_confusion_matrix_labels_0_then_1": [
+        [
+          5705,
+          2085
+        ],
+        [
+          1403,
+          6684
+        ]
+      ]
+    },
+    "logistic_regression": {
+      "precision_phishing": {
+        "mean": 0.7532,
+        "std": 0.0192
+      },
+      "recall_phishing": {
+        "mean": 0.6684,
+        "std": 0.0351
+      },
+      "f1_phishing": {
+        "mean": 0.7076,
+        "std": 0.0215
+      },
+      "balanced_accuracy": {
+        "mean": 0.7202,
+        "std": 0.0168
+      },
+      "roc_auc": {
+        "mean": 0.8145,
+        "std": 0.0207
+      },
+      "pr_auc": {
+        "mean": 0.8322,
+        "std": 0.0277
+      },
+      "recall_at_fpr_5pct": 0.4297,
+      "recall_at_fpr_1pct": 0.2817,
+      "oof_confusion_matrix_labels_0_then_1": [
+        [
+          6014,
+          1776
+        ],
+        [
+          2682,
+          5405
+        ]
+      ]
+    },
+    "random_forest": {
+      "precision_phishing": {
+        "mean": 0.8455,
+        "std": 0.0206
+      },
+      "recall_phishing": {
+        "mean": 0.8297,
+        "std": 0.0394
+      },
+      "f1_phishing": {
+        "mean": 0.8373,
+        "std": 0.0285
+      },
+      "balanced_accuracy": {
+        "mean": 0.8363,
+        "std": 0.0263
+      },
+      "roc_auc": {
+        "mean": 0.9188,
+        "std": 0.0187
+      },
+      "pr_auc": {
+        "mean": 0.9218,
+        "std": 0.0212
+      },
+      "recall_at_fpr_5pct": 0.6211,
+      "recall_at_fpr_1pct": 0.4008,
+      "oof_confusion_matrix_labels_0_then_1": [
+        [
+          6566,
+          1224
+        ],
+        [
+          1377,
+          6710
+        ]
+      ]
+    },
+    "hist_gradient_boosting": {
+      "precision_phishing": {
+        "mean": 0.8542,
+        "std": 0.0159
+      },
+      "recall_phishing": {
+        "mean": 0.8393,
+        "std": 0.0385
+      },
+      "f1_phishing": {
+        "mean": 0.8464,
+        "std": 0.0255
+      },
+      "balanced_accuracy": {
+        "mean": 0.8454,
+        "std": 0.0227
+      },
+      "roc_auc": {
+        "mean": 0.9253,
+        "std": 0.0155
+      },
+      "pr_auc": {
+        "mean": 0.929,
+        "std": 0.0174
+      },
+      "recall_at_fpr_5pct": 0.6493,
+      "recall_at_fpr_1pct": 0.418,
+      "oof_confusion_matrix_labels_0_then_1": [
+        [
+          6633,
+          1157
+        ],
+        [
+          1300,
+          6787
+        ]
+      ]
+    },
+    "char_ngram_lr": {
+      "precision_phishing": {
+        "mean": 0.8979,
+        "std": 0.0275
+      },
+      "recall_phishing": {
+        "mean": 0.9061,
+        "std": 0.0094
+      },
+      "f1_phishing": {
+        "mean": 0.9018,
+        "std": 0.0165
+      },
+      "balanced_accuracy": {
+        "mean": 0.8992,
+        "std": 0.0183
+      },
+      "roc_auc": {
+        "mean": 0.9627,
+        "std": 0.0117
+      },
+      "pr_auc": {
+        "mean": 0.9628,
+        "std": 0.0131
+      },
+      "recall_at_fpr_5pct": 0.7956,
+      "recall_at_fpr_1pct": 0.5257,
+      "oof_confusion_matrix_labels_0_then_1": [
+        [
+          6950,
+          840
+        ],
+        [
+          759,
+          7328
+        ]
+      ]
+    },
+    "hybrid_vn_char_lr": {
+      "precision_phishing": {
+        "mean": 0.9086,
+        "std": 0.027
+      },
+      "recall_phishing": {
+        "mean": 0.9115,
+        "std": 0.0158
+      },
+      "f1_phishing": {
+        "mean": 0.9099,
+        "std": 0.0197
+      },
+      "balanced_accuracy": {
+        "mean": 0.9079,
+        "std": 0.0209
+      },
+      "roc_auc": {
+        "mean": 0.9679,
+        "std": 0.0116
+      },
+      "pr_auc": {
+        "mean": 0.9666,
+        "std": 0.015
+      },
+      "recall_at_fpr_5pct": 0.8286,
+      "recall_at_fpr_1pct": 0.6023,
+      "oof_confusion_matrix_labels_0_then_1": [
+        [
+          7044,
+          746
+        ],
+        [
+          716,
+          7371
+        ]
+      ]
+    }
+  },
+  "ablation_vn_features": {
+    "decision_tree": {
+      "base_16": {
+        "precision_phishing": {
+          "mean": 0.7737,
+          "std": 0.0141
+        },
+        "recall_phishing": {
+          "mean": 0.7841,
+          "std": 0.0548
+        },
+        "f1_phishing": {
+          "mean": 0.7778,
+          "std": 0.028
+        },
+        "balanced_accuracy": {
+          "mean": 0.7728,
+          "std": 0.0209
+        },
+        "roc_auc": {
+          "mean": 0.83,
+          "std": 0.0236
+        },
+        "pr_auc": {
+          "mean": 0.8198,
+          "std": 0.0299
+        },
+        "recall_at_fpr_5pct": 0.3924,
+        "recall_at_fpr_1pct": 0.1709,
+        "oof_confusion_matrix_labels_0_then_1": [
+          [
+            5932,
+            1858
+          ],
+          [
+            1746,
+            6341
+          ]
+        ]
+      },
+      "full_24": {
+        "precision_phishing": {
+          "mean": 0.763,
+          "std": 0.0112
+        },
+        "recall_phishing": {
+          "mean": 0.8265,
+          "std": 0.0542
+        },
+        "f1_phishing": {
+          "mean": 0.7922,
+          "std": 0.0217
+        },
+        "balanced_accuracy": {
+          "mean": 0.7794,
+          "std": 0.0137
+        },
+        "roc_auc": {
+          "mean": 0.8525,
+          "std": 0.0173
+        },
+        "pr_auc": {
+          "mean": 0.8329,
+          "std": 0.0223
+        },
+        "recall_at_fpr_5pct": 0.4563,
+        "recall_at_fpr_1pct": 0.1739,
+        "oof_confusion_matrix_labels_0_then_1": [
+          [
+            5705,
+            2085
+          ],
+          [
+            1403,
+            6684
+          ]
+        ]
+      },
+      "delta_f1_phishing": 0.0144,
+      "delta_recall_phishing": 0.0424,
+      "delta_precision_phishing": -0.0107,
+      "delta_pr_auc": 0.0131
+    },
+    "random_forest": {
+      "base_16": {
+        "precision_phishing": {
+          "mean": 0.8452,
+          "std": 0.021
+        },
+        "recall_phishing": {
+          "mean": 0.8143,
+          "std": 0.0517
+        },
+        "f1_phishing": {
+          "mean": 0.8289,
+          "std": 0.0345
+        },
+        "balanced_accuracy": {
+          "mean": 0.8299,
+          "std": 0.0303
+        },
+        "roc_auc": {
+          "mean": 0.9152,
+          "std": 0.0206
+        },
+        "pr_auc": {
+          "mean": 0.9186,
+          "std": 0.0212
+        },
+        "recall_at_fpr_5pct": 0.6316,
+        "recall_at_fpr_1pct": 0.3985,
+        "oof_confusion_matrix_labels_0_then_1": [
+          [
+            6587,
+            1203
+          ],
+          [
+            1502,
+            6585
+          ]
+        ]
+      },
+      "full_24": {
+        "precision_phishing": {
+          "mean": 0.8455,
+          "std": 0.0206
+        },
+        "recall_phishing": {
+          "mean": 0.8297,
+          "std": 0.0394
+        },
+        "f1_phishing": {
+          "mean": 0.8373,
+          "std": 0.0285
+        },
+        "balanced_accuracy": {
+          "mean": 0.8363,
+          "std": 0.0263
+        },
+        "roc_auc": {
+          "mean": 0.9188,
+          "std": 0.0187
+        },
+        "pr_auc": {
+          "mean": 0.9218,
+          "std": 0.0212
+        },
+        "recall_at_fpr_5pct": 0.6211,
+        "recall_at_fpr_1pct": 0.4008,
+        "oof_confusion_matrix_labels_0_then_1": [
+          [
+            6566,
+            1224
+          ],
+          [
+            1377,
+            6710
+          ]
+        ]
+      },
+      "delta_f1_phishing": 0.0084,
+      "delta_recall_phishing": 0.0154,
+      "delta_precision_phishing": 0.0003,
+      "delta_pr_auc": 0.0032
+    }
+  },
+  "surrogate_distillation": {
+    "max_depth": 5,
+    "surrogate_fidelity_to_hybrid": {
+      "mean": 0.7722,
+      "std": 0.0298
+    },
+    "surrogate_f1_vs_ground_truth": {
+      "mean": 0.7673,
+      "std": 0.0235
+    },
+    "surrogate_balanced_accuracy": {
+      "mean": 0.7598,
+      "std": 0.0275
+    }
+  },
+  "top_feature_importances": {
+    "decision_tree": [
+      {
+        "feature": "digit_count",
+        "importance": 0.2982
+      },
+      {
+        "feature": "subdomain_count",
+        "importance": 0.1542
+      },
+      {
+        "feature": "path_length",
+        "importance": 0.1076
+      },
+      {
+        "feature": "is_vn_official_tld",
+        "importance": 0.1023
+      },
+      {
+        "feature": "has_suspicious_word",
+        "importance": 0.0987
+      },
+      {
+        "feature": "hyphen_count",
+        "importance": 0.0906
+      },
+      {
+        "feature": "dot_count",
+        "importance": 0.0472
+      },
+      {
+        "feature": "url_length",
+        "importance": 0.0372
+      },
+      {
+        "feature": "host_length",
+        "importance": 0.0371
+      },
+      {
+        "feature": "path_query_entropy",
+        "importance": 0.026
+      }
+    ],
+    "random_forest": [
+      {
+        "feature": "digit_count",
+        "importance": 0.1309
+      },
+      {
+        "feature": "has_suspicious_word",
+        "importance": 0.1036
+      },
+      {
+        "feature": "subdomain_count",
+        "importance": 0.0979
+      },
+      {
+        "feature": "is_vn_official_tld",
+        "importance": 0.0956
+      },
+      {
+        "feature": "host_entropy",
+        "importance": 0.0784
+      },
+      {
+        "feature": "path_length",
+        "importance": 0.0735
+      },
+      {
+        "feature": "dot_count",
+        "importance": 0.0717
+      },
+      {
+        "feature": "hyphen_count",
+        "importance": 0.0643
+      },
+      {
+        "feature": "url_length",
+        "importance": 0.0595
+      },
+      {
+        "feature": "host_length",
+        "importance": 0.0576
+      }
+    ]
+  },
+  "decision_tree_rules_file": "reports/decision_tree_rules.txt",
+  "vn_eval": {
+    "total_rows_loaded": 1022,
+    "rows_after_domain_dedup": 1022,
+    "unique_domains": 700,
+    "models": {
+      "majority_baseline": {
+        "precision_phishing": 0.5,
+        "recall_phishing": 1.0,
+        "f1_phishing": 0.6666666666666666,
+        "balanced_accuracy": 0.5,
+        "roc_auc": 0.5,
+        "pr_auc": 0.5,
+        "confusion_matrix_labels_0_then_1": [
+          [
+            0,
+            511
+          ],
+          [
+            0,
+            511
+          ]
+        ]
+      },
+      "rule_based_baseline": {
+        "precision_phishing": 0.9210526315789473,
+        "recall_phishing": 0.0684931506849315,
+        "f1_phishing": 0.12750455373406194,
+        "balanced_accuracy": 0.5313111545988258,
+        "roc_auc": 0.5830898319170039,
+        "pr_auc": 0.5790541785093324,
+        "confusion_matrix_labels_0_then_1": [
+          [
+            508,
+            3
+          ],
+          [
+            476,
+            35
+          ]
+        ]
+      },
+      "decision_tree": {
+        "precision_phishing": 0.8155339805825242,
+        "recall_phishing": 0.9863013698630136,
+        "f1_phishing": 0.8928255093002657,
+        "balanced_accuracy": 0.8816046966731899,
+        "roc_auc": 0.9330693433312526,
+        "pr_auc": 0.8903697834949958,
+        "confusion_matrix_labels_0_then_1": [
+          [
+            397,
+            114
+          ],
+          [
+            7,
+            504
+          ]
+        ]
+      },
+      "logistic_regression": {
+        "precision_phishing": 0.8218884120171673,
+        "recall_phishing": 0.7495107632093934,
+        "f1_phishing": 0.7840327533265097,
+        "balanced_accuracy": 0.7935420743639922,
+        "roc_auc": 0.9038472585506336,
+        "pr_auc": 0.8754776181266972,
+        "confusion_matrix_labels_0_then_1": [
+          [
+            428,
+            83
+          ],
+          [
+            128,
+            383
+          ]
+        ]
+      },
+      "random_forest": {
+        "precision_phishing": 0.8336283185840708,
+        "recall_phishing": 0.9217221135029354,
+        "f1_phishing": 0.8754646840148699,
+        "balanced_accuracy": 0.8688845401174168,
+        "roc_auc": 0.9441561574902056,
+        "pr_auc": 0.9364204931821274,
+        "confusion_matrix_labels_0_then_1": [
+          [
+            417,
+            94
+          ],
+          [
+            40,
+            471
+          ]
+        ]
+      },
+      "hist_gradient_boosting": {
+        "precision_phishing": 0.8558394160583942,
+        "recall_phishing": 0.9178082191780822,
+        "f1_phishing": 0.8857412653446648,
+        "balanced_accuracy": 0.8816046966731899,
+        "roc_auc": 0.9578375542373077,
+        "pr_auc": 0.9508000464555659,
+        "confusion_matrix_labels_0_then_1": [
+          [
+            432,
+            79
+          ],
+          [
+            42,
+            469
+          ]
+        ]
+      },
+      "char_ngram_lr": {
+        "precision_phishing": 0.9692982456140351,
+        "recall_phishing": 0.8649706457925636,
+        "f1_phishing": 0.9141675284384695,
+        "balanced_accuracy": 0.9187866927592955,
+        "roc_auc": 0.9766047158214006,
+        "pr_auc": 0.9758799887267801,
+        "confusion_matrix_labels_0_then_1": [
+          [
+            497,
+            14
+          ],
+          [
+            69,
+            442
+          ]
+        ]
+      },
+      "hybrid_vn_char_lr": {
+        "precision_phishing": 0.9704016913319239,
+        "recall_phishing": 0.898238747553816,
+        "f1_phishing": 0.9329268292682927,
+        "balanced_accuracy": 0.9354207436399218,
+        "roc_auc": 0.9846852608560782,
+        "pr_auc": 0.9832100269509161,
+        "confusion_matrix_labels_0_then_1": [
+          [
+            497,
+            14
+          ],
+          [
+            52,
+            459
+          ]
+        ]
+      }
+    }
+  },
+  "stress_suite": {
+    "note": "Bài kiểm thử chức năng trên 12 tình huống biên (6 benign dễ nhầm + 6 phishing biến thể), tách biệt với kiểm định chéo.",
+    "total_cases": 12,
+    "model_pass_counts": {
+      "decision_tree": 10,
+      "random_forest": 10,
+      "char_ngram_lr": 9,
+      "hybrid_vn_char_lr": 11
+    },
+    "cases": [
+      {
+        "defanged_url": "hxxps://thpt-mau[.]edu[.]vn/thong-bao/lich-hoc-2026",
+        "expected_label": 0,
+        "scenario": "Trang giáo dục .edu.vn",
+        "predictions": {
+          "decision_tree": 0,
+          "random_forest": 0,
+          "char_ngram_lr": 0,
+          "hybrid_vn_char_lr": 0
+        }
+      },
+      {
+        "defanged_url": "hxxps://dichvucong[.]gov[.]vn/p/home/dvc-trang-chu.html",
+        "expected_label": 0,
+        "scenario": "Cổng dịch vụ công chính thức",
+        "predictions": {
+          "decision_tree": 0,
+          "random_forest": 0,
+          "char_ngram_lr": 0,
+          "hybrid_vn_char_lr": 0
+        }
+      },
+      {
+        "defanged_url": "hxxps://portal[.]vietcombank[.]com[.]vn/login",
+        "expected_label": 0,
+        "scenario": "Tên miền phụ chính thức ngân hàng",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxps://vnexpress[.]net/vietcombank-tang-lai-suat-tiet-kiem-4700000.html",
+        "expected_label": 0,
+        "scenario": "Báo chí nhắc tên ngân hàng",
+        "predictions": {
+          "decision_tree": 0,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 0
+        }
+      },
+      {
+        "defanged_url": "hxxps://tuoitre[.]vn/huong-dan-cap-nhat-dichvucong-vneid-muc-2.htm",
+        "expected_label": 0,
+        "scenario": "Báo chí hướng dẫn VNeID",
+        "predictions": {
+          "decision_tree": 0,
+          "random_forest": 0,
+          "char_ngram_lr": 0,
+          "hybrid_vn_char_lr": 0
+        }
+      },
+      {
+        "defanged_url": "hxxps://congthongtin-mau[.]org[.]vn/tin-tuc/thong-bao-tuyen-sinh-2026",
+        "expected_label": 0,
+        "scenario": "Tin tức có đường dẫn dài",
+        "predictions": {
+          "decision_tree": 0,
+          "random_forest": 0,
+          "char_ngram_lr": 0,
+          "hybrid_vn_char_lr": 0
+        }
+      },
+      {
+        "defanged_url": "hxxp://v1etcombank-login[.]xyz/xacminh",
+        "expected_label": 1,
+        "scenario": "Typosquatting 1->i ngân hàng",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxp://m0mo-quatang[.]top/nhanthuong",
+        "expected_label": 1,
+        "scenario": "Typosquatting 0->o ví điện tử",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxps://dichvucong-gov-vn[.]info/ho-so/vneid",
+        "expected_label": 1,
+        "scenario": "Giả mạo mẫu gov-vn trên .info",
+        "predictions": {
+          "decision_tree": 0,
+          "random_forest": 1,
+          "char_ngram_lr": 0,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxps://ngânhàng[.]vn/dangnhap",
+        "expected_label": 1,
+        "scenario": "IDN homograph có dấu tiếng Việt",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxp://192[.]0[.]2[.]45:8080/login/verify-account",
+        "expected_label": 1,
+        "scenario": "Địa chỉ IP kèm cổng lạ",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxps://vietcombank[.]xacminh-baomat[.]xyz/otp",
+        "expected_label": 1,
+        "scenario": "Subdomain lồng tên thương hiệu",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      }
+    ]
+  },
+  "error_analysis": {
+    "total_false_positives": 2085,
+    "total_false_negatives": 1403,
+    "exported_rows": 100,
+    "csv_path": "reports/error_analysis.csv"
+  },
+  "figures": [
+    "reports/figures/model_comparison.png",
+    "reports/figures/ablation_vn_features.png",
+    "reports/figures/roc_pr_curves.png",
+    "reports/figures/confusion_matrix_comparison.png"
+  ]
+}

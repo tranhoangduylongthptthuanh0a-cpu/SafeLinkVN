@@ -1,0 +1,80 @@
+{
+  "created_at": "2026-12-08T12:01:47.788270+00:00",
+  "output": "data/urls.csv",
+  "output_sha256": "973ab375ac60b7b1d2e3967f58dda71f295564fbe304650deeedfffa52345e9a",
+  "total_written": 15877,
+  "duplicates_removed": 1,
+  "label_conflicts_removed": 0,
+  "conflicting_rows_dropped": 0,
+  "input_files": [
+    {
+      "file": "data/raw/stage_hannousse.csv",
+      "sha256": "4141efe04d344f5d806beb17786d0dfec401021c5cd1d70380bdb2d14218464f",
+      "total_rows": 11426,
+      "valid_rows": 11426,
+      "dropped_no_scheme": 0,
+      "dropped_invalid_url": 0,
+      "dropped_invalid_label": 0
+    },
+    {
+      "file": "data/raw/stage_openphish.csv",
+      "sha256": "edc89121d66345efe7d9b34e58d8b208f83a6f7b88080b2ca62b4b88e06d4db3",
+      "total_rows": 300,
+      "valid_rows": 300,
+      "dropped_no_scheme": 0,
+      "dropped_invalid_url": 0,
+      "dropped_invalid_label": 0
+    },
+    {
+      "file": "data/raw/stage_phishvn_train.csv",
+      "sha256": "a867ed67906013dc28cab6a09b7e163f6839e23ae641b650cd640d6dfc5efe68",
+      "total_rows": 4152,
+      "valid_rows": 4152,
+      "dropped_no_scheme": 0,
+      "dropped_invalid_url": 0,
+      "dropped_invalid_label": 0
+    }
+  ],
+  "bias_audit": {
+    "benign": {
+      "count": 7790,
+      "https_rate": 0.5929,
+      "non_root_path_rate": 0.4504
+    },
+    "phishing": {
+      "count": 8087,
+      "https_rate": 0.5132,
+      "non_root_path_rate": 0.5765
+    },
+    "https_rate_gap": 0.0797,
+    "non_root_path_rate_gap": 0.1261,
+    "warnings": []
+  },
+  "manifest_path": "data/dataset_manifest.json",
+  "vn_eval_disjoint_removed_from_train": 1,
+  "raw_sources_metadata": {
+    "hannousse2021": {
+      "train_parquet_sha256": "79a776a41e7f5c8a51d24ec6802284887fbdee296c5e09e8d881fc6c4852cc43",
+      "test_parquet_sha256": "8131f6e48b58136dac0222b419104d19d7d47938483d0a458403113750222a07",
+      "valid_rows": 11427,
+      "dropped_invalid": 3
+    },
+    "openphish": {
+      "raw_sha256": "6220961d4be67411fdae1b8099b42c3f89297967ed60e90fb78c5917f0da03c1",
+      "valid_rows": 300,
+      "dropped_invalid": 0
+    },
+    "phishvn_v3_1_1": {
+      "zip_sha256": "4c610431fd275d8348695653eeacdece861dc7dc65ab09a2068d519247988968",
+      "dropped_invalid": 0,
+      "scheme_prefixed_benign": 8391,
+      "scheme_prefixed_phishing": 2587,
+      "train_phish_available": 2076,
+      "train_benign_available": 6834,
+      "train_selected": 4152,
+      "eval_phish_available": 511,
+      "eval_benign_available": 3583,
+      "eval_selected": 1022
+    }
+  }
+}

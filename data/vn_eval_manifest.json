@@ -1,0 +1,36 @@
+{
+  "created_at": "2026-12-08T12:01:48.805818+00:00",
+  "output": "data/vn_eval.csv",
+  "output_sha256": "5cae3e35456c40e8107af02e583c71900279aded1f5c12f553786f7fd8d2a512",
+  "total_written": 1022,
+  "duplicates_removed": 0,
+  "label_conflicts_removed": 0,
+  "conflicting_rows_dropped": 0,
+  "input_files": [
+    {
+      "file": "data/raw/stage_phishvn_vn_eval.csv",
+      "sha256": "5cae3e35456c40e8107af02e583c71900279aded1f5c12f553786f7fd8d2a512",
+      "total_rows": 1022,
+      "valid_rows": 1022,
+      "dropped_no_scheme": 0,
+      "dropped_invalid_url": 0,
+      "dropped_invalid_label": 0
+    }
+  ],
+  "bias_audit": {
+    "benign": {
+      "count": 511,
+      "https_rate": 0.998,
+      "non_root_path_rate": 0.0039
+    },
+    "phishing": {
+      "count": 511,
+      "https_rate": 1.0,
+      "non_root_path_rate": 0.002
+    },
+    "https_rate_gap": 0.002,
+    "non_root_path_rate_gap": 0.0019,
+    "warnings": []
+  },
+  "manifest_path": "data/vn_eval_manifest.json"
+}

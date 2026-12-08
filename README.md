@@ -1,67 +1,117 @@
-# SafeLink VN — bộ khởi đầu
+# SafeLink VN (v2.0) — Hệ thống phát hiện URL lừa đảo ngoại tuyến có giải thích tiếng Việt
 
-**Đề tài dự kiến:** SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL bằng đặc trưng chuỗi và học máy, giải thích kết quả bằng tiếng Việt.
+**Đề tài:** SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL bằng đặc trưng chuỗi ngữ cảnh Việt Nam và học máy lai có khả năng giải thích bằng tiếng Việt.
 
-**Trạng thái:** Bản khởi đầu để học và hoàn thiện. Chưa có dữ liệu nghiên cứu, chưa có kết quả thử nghiệm, chưa được nhà trường phê duyệt. Người thực hiện và giáo viên hướng dẫn cần được điền bằng thông tin thật.
+**Trạng thái:** Đã đồng bộ cấu trúc thư mục chuẩn Flask (`templates/`, `static/`, `data/`, `scripts/`, `reports/`, `tests/`), tích hợp bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện/kiểm định + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), mô hình đã huấn luyện sẵn (`model.joblib`) và báo cáo đối chứng 8 mô hình theo kiểm định chéo 5-fold (`eTLD+1`). Có thể chạy trực tiếp Web Demo cục bộ ngay qua `app.py`.
+
+---
 
 ## An toàn và phạm vi
 
-- Ứng dụng chỉ đọc chuỗi URL và trích đặc trưng. Mã nguồn không gửi yêu cầu HTTP, không mở, không tải nội dung và không chuyển hướng tới URL được nhập.
-- Mô hình chưa tồn tại cho đến khi người học chuẩn bị dữ liệu có nhãn, ghi nguồn rõ ràng và chạy bước huấn luyện.
-- Nhãn “nguy cơ thấp” không chứng minh trang web an toàn. URL-only không nhìn thấy nội dung trang, chuyển hướng, tuổi tên miền hay chứng chỉ.
-- Không dùng dữ liệu mẫu tự tạo làm bằng chứng thực nghiệm. Không điền số liệu dự đoán vào báo cáo.
-- Dữ liệu URL đầu vào không được ghi vào nhật ký ứng dụng. Không đưa URL có chứa mã truy cập, thông tin cá nhân hoặc thông tin đăng nhập vào biểu mẫu.
+- Ứng dụng chỉ đọc chuỗi URL dạng văn bản và trích xuất **24 đặc trưng hoàn toàn ngoại tuyến**. Không gửi yêu cầu HTTP/HTTPS, không phân giải DNS, không tải Public Suffix List qua mạng và không mở đường dẫn được nhập.
+- Nhãn “nguy cơ thấp theo cấu trúc chuỗi” **không chứng minh** trang web an toàn tuyệt đối. Phân tích chỉ dựa trên URL (*URL-only*) không nhìn thấy nội dung trang, chuyển hướng, tuổi tên miền hay chứng chỉ SSL thực tế.
+- Toàn bộ URL đầu vào không được ghi vào nhật ký; khi xuất báo cáo phân tích lỗi (`reports/error_analysis.csv`), URL được khử kích hoạt (`defang_url`, ví dụ `hxxps://...[.]...`).
+
+---
 
 ## Cấu trúc thư mục
 
 ```text
-SafeLinkVN_Starter/
-  app.py                    Flask UI/API chạy cục bộ
-  feature_extraction.py     Đặc trưng URL, không truy cập mạng
-  train_model.py            Huấn luyện cây quyết định và lưu số liệu đánh giá
-  requirements.txt          Thư viện cần cài trong môi trường riêng
-  templates/index.html      Giao diện tiếng Việt
-  static/style.css          Kiểu trình bày
-  data/urls_template.csv    Chỉ có hàng tiêu đề, chưa có dữ liệu
-  data/PROVENANCE.md        Ghi nguồn, quyền dùng, cách chọn mẫu
-  research_log_template.md Nhật ký nghiên cứu theo nội dung cần ghi
-  ai_use_template.md       Bản nháp kê khai AI/công nghệ số và prompt log
+SafeLinkVN/
+  app.py                          Flask UI/API chạy cục bộ (DT / RF / Hybrid + XAI tiếng Việt)
+  feature_extraction.py           24 đặc trưng URL + ngữ cảnh Việt Nam (100% offline)
+  models.py                       RuleBasedURLClassifier, CharNgramURLClassifier, HybridURLClassifier
+  prepare_dataset.py              Chuẩn hóa CSV, loại xung đột nhãn, khử trùng, SHA-256 & Shortcut Bias audit
+  train_model.py                  5-fold StratifiedGroupKFold (eTLD+1), đối chứng 8 mô hình, Ablation, Surrogate, Stress Suite
+  requirements.txt                Thư viện Python cần thiết
+  scripts/
+    collect_datasets.py           Thu thập & kiểm toán 3 bộ dữ liệu mở có nguồn gốc đầy đủ
+  data/
+    urls.csv                      15.877 URL (9.464 tên miền eTLD+1) dùng huấn luyện & 5-fold CV
+    vn_eval.csv                   1.022 URL (700 tên miền eTLD+1) đánh giá độc lập ngữ cảnh VN (0 trùng miền với urls.csv)
+    dataset_manifest.json         Nhật ký SHA-256, xung đột nhãn & Shortcut Bias của data/urls.csv
+    vn_eval_manifest.json         Nhật ký SHA-256 & Shortcut Bias của data/vn_eval.csv
+    urls_template.csv             Mẫu CSV 4 cột tiêu chuẩn
+    PROVENANCE.md                 Hồ sơ nguồn gốc, giấy phép, DOI, SHA-256 và quy tắc xử lý dữ liệu
+  model.joblib                    Gói mô hình v2.0 đã huấn luyện sẵn (6,8 MB)
+  reports/
+    latest_evaluation.json        Kết quả đối chứng 8 mô hình, Ablation, Surrogate, vn_eval & Stress Suite
+    decision_tree_rules.txt       Luật phân nhánh tiếng Việt/kỹ thuật của Cây quyết định
+    error_analysis.csv            Mẫu phân tích lỗi FP/FN đã defang an toàn
+    figures/                      4 biểu đồ đánh giá (model_comparison, roc_pr_curves, confusion_matrix_comparison, ablation_vn_features)
+  tests/
+    test_safelink.py              6 ca kiểm thử tự động pytest trên fixture cô lập
+  templates/index.html            Giao diện web tiếng Việt cục bộ
+  static/style.css                Giao diện CSS cục bộ
 ```
 
-## Bắt đầu từng bước trên Windows PowerShell
+---
 
-1. Cài Python 3 từ nguồn chính thức và mở PowerShell tại thư mục dự án. Ghi lại phiên bản Python đã cài.
-2. Tạo môi trường riêng: `python -m venv .venv`.
-3. Cài thư viện vào môi trường đó: `./.venv/Scripts/python.exe -m pip install -r requirements.txt`.
-4. Chuẩn bị dữ liệu được phép sử dụng. Mỗi dòng cần có `url`, `label`, `source`, `source_date`; quy ước nhãn là `1` = phishing và `0` = benign. Ghi nguồn/giấy phép/cách chọn mẫu vào `data/PROVENANCE.md`. Chỉ dùng URL như dữ liệu dạng văn bản; không truy cập chúng.
-5. Lưu bản dữ liệu làm việc tại `data/urls.csv` (không đưa dữ liệu nhạy cảm vào Git hoặc gói nộp). Tệp `urls_template.csv` hiện chỉ là tiêu đề, nên lệnh huấn luyện sẽ dừng cho đến khi có dữ liệu thật, đã kiểm tra nguồn.
-6. Chạy `./.venv/Scripts/python.exe train_model.py`. Chương trình tạo `model.joblib` và `reports/latest_evaluation.json`; các số trong báo cáo là kết quả thực tế của chính lần chạy đó. Lưu lại phiên bản dữ liệu, lệnh chạy, ngày chạy và ảnh/chứng cứ trong nhật ký.
-7. Chạy website cục bộ: `./.venv/Scripts/python.exe app.py`, rồi mở trình duyệt tại `http://127.0.0.1:5000`. Đây là địa chỉ máy cục bộ; ứng dụng không đi tới URL mà bạn nhập trong ô phân tích.
+## Nguồn dữ liệu & Kiểm toán minh bạch
 
-Nếu muốn kích hoạt môi trường trong PowerShell, chạy `./.venv/Scripts/Activate.ps1`; cũng có thể gọi Python trực tiếp như các bước trên.
+Chi tiết SHA-256 từng tệp gốc và quy tắc xử lý được ghi đầy đủ trong [`data/PROVENANCE.md`](data/PROVENANCE.md).
 
-## Cách thiết kế phép đánh giá
+| Nguồn | Tài liệu / Mã định danh | Giấy phép | Vai trò trong bộ dữ liệu |
+| :--- | :--- | :--- | :--- |
+| **Hannousse & Yahiouche (2021)** | *Engineering Applications of Artificial Intelligence* 104, 104347 (`arXiv:2010.12847`); Hugging Face `pirocheto/phishing-url` | **CC BY 4.0** | `11.426` URL quốc tế cân bằng (có sẵn giao thức & đường dẫn đầy đủ) vào `data/urls.csv` |
+| **PhishVN v3.1.1 (NCSC Verified Core)** | *Data in Brief* 68 (2026) 113195 (`DOI: 10.1016/j.dib.2026.113195`); Mendeley Data (`DOI: 10.17632/b97hxbxtpd.5`) | **CC BY 4.0** | `4.152` URL VN cân bằng (từ `split=train`) vào `data/urls.csv`; `1.022` URL VN cân bằng (từ `split=val/test`) vào `data/vn_eval.csv` |
+| **OpenPhish Community Feed** | `openphish/public_feed` (ảnh chụp `2026-12-08`) | Community Feed Attribution | `300` URL phishing mới vào `data/urls.csv` |
 
-Tập kiểm tra được tách theo **hostname chính xác** để cùng một hostname không xuất hiện cả ở tập huấn luyện và tập kiểm tra. Việc này giảm rò rỉ do trùng máy chủ nhưng không bảo đảm các tên miền con hoặc tên miền liên quan đã được gom đúng cùng một tổ chức. Ghi hạn chế này trong báo cáo.
+- **Khử rò rỉ theo tên miền (`eTLD+1`):** Giao điểm tập tên miền `eTLD+1` giữa `data/urls.csv` (`9.464` miền) và `data/vn_eval.csv` (`700` miền) bằng **`0`**.
+- **Kiểm toán thiên lệch đường tắt (*Shortcut Bias*):** `data/urls.csv` có độ lệch `HTTPS = 7,97%`, `Path > 1 = 12,61%`; `data/vn_eval.csv` có độ lệch `HTTPS = 0,20%`, `Path > 1 = 0,19%` (đều dưới ngưỡng cảnh báo `30%`, `0` cảnh báo).
 
-Chương trình báo precision, recall, F1 cho lớp phishing, balanced accuracy, ma trận nhầm lẫn, số URL và số hostname mỗi tập, đồng thời so sánh với đường cơ sở dự đoán lớp phổ biến nhất trong tập huấn luyện. Không xem accuracy đơn lẻ là đủ. Không điều chỉnh mô hình dựa trên tập kiểm tra rồi tiếp tục gọi đó là kiểm tra độc lập.
+---
 
-Giải thích trên trang kết quả là các nhánh mà cây quyết định đã đi qua và các dấu hiệu cấu trúc có thể đọc được. Đây không phải bằng chứng trang web có ý đồ xấu. Luôn giữ cảnh báo giới hạn ở cạnh kết quả.
+## Kết quả thực nghiệm thực tế (`reports/latest_evaluation.json`)
 
-## Việc cần xác nhận với trường trước khi làm nghiên cứu
+### 1. Kiểm định chéo 5-fold theo tên miền `eTLD+1` (`data/urls.csv` — 15.877 URL) và tập độc lập `vn_eval.csv` (1.022 URL)
 
-- Nộp đăng ký trực tuyến trước **17:00 ngày 07/12/2026**. Kế hoạch trường yêu cầu tên dự án, lĩnh vực, học sinh, người hướng dẫn và thời gian thực hiện; người hướng dẫn hiện chưa được xác định. Hỏi GVCN/tổ chuyên môn/bộ phận Thư ký ngay cách ghi hoặc cập nhật người hướng dẫn. Không tự điền tên.
-- Xin đúng biểu mẫu chính thức: Phiếu đăng ký (Mẫu trường/Phụ lục I), kế hoạch nghiên cứu (mục d2 Công văn 6409), đánh giá rủi ro Phụ lục IVa nếu được yêu cầu, cam kết liêm chính Phụ lục IVb, nhật ký/dữ liệu gốc Phụ lục V, kê khai AI Phụ lục VI, báo cáo IIIa/IIIb và poster VII. PDF kế hoạch chỉ viện dẫn các mẫu, không kèm đầy đủ biểu mẫu.
-- Chờ Hiệu trưởng phê duyệt kế hoạch/rủi ro theo lịch 08–09/12 trước khi bắt đầu nghiên cứu cốt lõi. Hỏi trường ngay nếu không thể hoàn tất phê duyệt, dữ liệu có điều kiện sử dụng, hoặc lịch không đủ.
-- Hoàn thiện hồ sơ ký đủ trước hạn **17:00 ngày 20/12/2026**. Báo cáo kết quả tối đa 15 trang; tóm tắt tối đa 300 chữ. Poster PDF đúng 4 trang, không quá 20 MB. Các sản phẩm IIIa, IIIb và VII phải ẩn danh theo kế hoạch.
+| Mô hình | 5-Fold CV F1 (Phishing) | 5-Fold CV PR-AUC | 5-Fold CV ROC-AUC | Recall @ 5% FPR | VN-Eval F1 (`vn_eval.csv`) | VN-Eval PR-AUC |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `majority_baseline` | `0.6749` | `0.5094` | `0.5000` | `0.0000` | `0.6667` | `0.5000` |
+| `rule_based_baseline` | `0.2094` | `0.6758` | `0.6633` | `0.3027` | `0.1275` | `0.5791` |
+| `logistic_regression` | `0.7076` | `0.8322` | `0.8145` | `0.4297` | `0.7840` | `0.8755` |
+| `decision_tree` | `0.7922` | `0.8329` | `0.8525` | `0.4563` | `0.8928` | `0.8904` |
+| `random_forest` | `0.8373` | `0.9218` | `0.9188` | `0.6211` | `0.8755` | `0.9364` |
+| `hist_gradient_boosting` | `0.8464` | `0.9290` | `0.9253` | `0.6493` | `0.8857` | `0.9508` |
+| `char_ngram_lr` | `0.9018` | `0.9628` | `0.9627` | `0.7956` | `0.9142` | `0.9759` |
+| **`hybrid_vn_char_lr` (Đề xuất)** | **`0.9099`** | **`0.9666`** | **`0.9679`** | **`0.8286`** | **`0.9329`** | **`0.9832`** |
 
-## Tệp biểu mẫu và liêm chính
+### 2. Đóng góp đặc trưng Việt Nam, Cây giải thích thay thế & Kiểm thử ca biên
+- **Ablation (16 $\rightarrow$ 24 đặc trưng Việt Nam):** Tăng `+0.0144` F1 (`+0.0424` Recall) trên `Decision Tree` và `+0.0084` F1 (`+0.0154` Recall) trên `Random Forest`.
+- **Chưng cất Cây quyết định giải thích (*Surrogate Decision Tree*, `max_depth=5`):** Độ trung thực với `Hybrid` đạt `0.7722 ± 0.0298`.
+- **Stress Suite (12 ca biên báo chí / giả mạo thương hiệu Việt / IDN / IP):** `hybrid_vn_char_lr` đạt **`11/12`** (cao hơn `decision_tree` `10/12`, `random_forest` `10/12`, `char_ngram_lr` `9/12`), phân biệt đúng bài báo `vnexpress.net/vietcombank-...` và phát hiện giả mạo `dichvucong-gov-vn.info`. Ca `portal.vietcombank.com.vn/login` vẫn được cảnh báo thận trọng do không dùng danh sách trắng cứng khi phân tích URL đơn lẻ.
 
-- `research_log_template.md`: bản nháp nhật ký để chép thông tin vào Phụ lục V chính thức. GVCN hướng dẫn xác nhận ít nhất mỗi tháng; lịch này còn ngắn hơn một tháng nên xin hướng dẫn cách ký/xác nhận.
-- `ai_use_template.md`: bản nháp kê khai để điền Phụ lục VI chính thức, kèm prompt log hoặc tóm tắt câu lệnh/phản hồi đã xóa thông tin nhận dạng.
-- `data/PROVENANCE.md`: bằng chứng nguồn gốc và quyền dùng dữ liệu. Lưu bản gốc/ảnh chụp metadata và bản dữ liệu đã xử lý riêng.
+![So sánh mô hình](reports/figures/model_comparison.png)
 
-## Không đưa vào hồ sơ ẩn danh
+---
 
-Không ghi tên trường, đơn vị dự thi, tên học sinh; không chèn biểu trưng, đường dẫn hoặc mã QR; không dùng ảnh thấy mặt hoặc nhận rõ mặt người trong báo cáo IIIa, tóm tắt IIIb, poster VII. Ghi chú nguồn dưới hình, bảng, đồ thị. Phiếu đăng ký và các cam kết có thể cần thông tin định danh theo mẫu chính thức; không áp dụng quy tắc ẩn danh cho các biểu mẫu hành chính đó.
+## Hướng dẫn cài đặt và sử dụng
 
+### Bước 1: Tạo môi trường ảo và cài thư viện
+- **Windows PowerShell:**
+  ```powershell
+  python -m venv .venv
+  ./.venv/Scripts/python.exe -m pip install -r requirements.txt
+  ```
+- **macOS / Linux:**
+  ```bash
+  python3 -m venv .venv
+  ./.venv/bin/python -m pip install -r requirements.txt
+  ```
+
+### Bước 2: Chạy ngay Web Demo cục bộ (với `model.joblib` đã huấn luyện sẵn)
+- **Windows:** `./.venv/Scripts/python.exe app.py`
+- **macOS / Linux:** `./.venv/bin/python app.py`
+- Mở trình duyệt tại **`http://127.0.0.1:5000`**.
+
+### Bước 3: Chạy kiểm thử tự động (`pytest`)
+- **Windows:** `./.venv/Scripts/python.exe -m pytest -v tests/test_safelink.py`
+- **macOS / Linux:** `./.venv/bin/python -m pytest -v tests/test_safelink.py`
+
+### Bước 4: Tái lập quy trình thu thập dữ liệu & huấn luyện lại (tùy chọn)
+> Cần cài thêm `pandas` và `pyarrow` nếu muốn tải mới và đọc lại tệp `.parquet` từ nguồn gốc Hannousse (2021).
+```bash
+python scripts/collect_datasets.py --download
+python train_model.py --data data/urls.csv --vn-eval data/vn_eval.csv --model-out model.joblib --report-dir reports
+```
