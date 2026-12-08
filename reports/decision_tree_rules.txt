@@ -74,12 +74,12 @@
 |   |   |   |   |   |--- class: 1
 |   |   |--- host_length >  31.50
 |   |   |   |--- path_length <= 28.50
-|   |   |   |   |--- host_entropy <= 3.93
+|   |   |   |   |--- host_length <= 33.50
 |   |   |   |   |   |--- class: 1
-|   |   |   |   |--- host_entropy >  3.93
+|   |   |   |   |--- host_length >  33.50
 |   |   |   |   |   |--- class: 1
 |   |   |   |--- path_length >  28.50
-|   |   |   |   |--- digit_count <= 10.50
+|   |   |   |   |--- url_length <= 130.50
 |   |   |   |   |   |--- class: 0
-|   |   |   |   |--- digit_count >  10.50
+|   |   |   |   |--- url_length >  130.50
 |   |   |   |   |   |--- class: 1

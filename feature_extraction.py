@@ -441,8 +441,12 @@ def extract_features(url: str) -> dict[str, float]:
     path_query_text = f"{parsed.path}{'?' + parsed.query if parsed.query else ''}"
 
     accent_free_value = _strip_vietnamese_accents(value)
-    has_eng_word = int(bool(SUSPICIOUS_WORDS.search(accent_free_value)))
-    has_vn_word = int(bool(VN_SUSPICIOUS_WORDS.search(accent_free_value)))
+    if registered_domain in _ALL_OFFICIAL_DOMAINS:
+        keyword_scan_text = _strip_vietnamese_accents(f"{subdomain} {path_query_text}")
+    else:
+        keyword_scan_text = accent_free_value
+    has_eng_word = int(bool(SUSPICIOUS_WORDS.search(keyword_scan_text)))
+    has_vn_word = int(bool(VN_SUSPICIOUS_WORDS.search(keyword_scan_text)))
     has_action_word = bool(ACTION_WORDS.search(accent_free_value))
 
     brand_in_host, brand_in_path_action, brand_sim = _compute_brand_features(

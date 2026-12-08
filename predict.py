@@ -1,0 +1,198 @@
+"""Standalone offline CLI for SafeLink VN v2.0 model inference (no Flask, no network calls)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+import time
+
+import joblib
+
+from feature_extraction import (
+    FEATURE_LABELS_VI,
+    FEATURE_NAMES,
+    build_human_signals,
+    extract_features,
+    get_registered_domain,
+)
+import models as _custom_models  # noqa: F401  # Registers custom classes for joblib.load
+
+
+ROOT = Path(__file__).resolve().parent
+DEFAULT_MODEL_PATH = ROOT / "model.joblib"
+
+
+def _humanize_branch(feature_name: str, value: float, is_le: bool, threshold: float) -> str:
+    label = FEATURE_LABELS_VI.get(feature_name, feature_name)
+    binary_features = {
+        "uses_https",
+        "host_is_ip",
+        "has_punycode",
+        "has_suspicious_word",
+        "uses_shortener",
+        "has_unusual_port",
+        "has_vn_suspicious_word",
+        "is_vn_official_tld",
+        "brand_in_host_wrong_domain",
+        "brand_in_path_with_action",
+        "fake_gov_edu_pattern",
+    }
+    if feature_name in binary_features:
+        state_text = "Không" if is_le else "Có"
+        return f"{state_text} kích hoạt '{label}' (giá trị={value:g}, ngưỡng {threshold:.2f})"
+    op = "≤" if is_le else ">"
+    relation = "không vượt quá" if is_le else "vượt quá"
+    return f"Chỉ số '{label}' {relation} ngưỡng ({value:g} {op} {threshold:.2f})"
+
+
+def explain_tree_path_vi(model, feature_values: list[float], feature_names: list[str]) -> list[str]:
+    """Trace decision path of a scikit-learn tree classifier in Vietnamese."""
+    tree = model.tree_
+    node = 0
+    reasons: list[str] = []
+    for _ in range(tree.max_depth + 1):
+        feature_index = int(tree.feature[node])
+        if feature_index < 0 or feature_index >= len(feature_names):
+            break
+        feature_name = feature_names[feature_index]
+        threshold = float(tree.threshold[node])
+        value = float(feature_values[feature_index])
+        is_le = value <= threshold
+        reasons.append(_humanize_branch(feature_name, value, is_le, threshold))
+        node = int(tree.children_left[node] if is_le else tree.children_right[node])
+    return reasons
+
+
+def _predict_pos_prob(clf, X_input) -> float:
+    probs = clf.predict_proba(X_input)[0]
+    classes = list(clf.classes_)
+    return float(probs[classes.index(1)]) if 1 in classes else 0.0
+
+
+def load_bundle(model_path: Path = DEFAULT_MODEL_PATH) -> tuple[dict, float]:
+    """Load standalone serialized model bundle and return (bundle, load_ms)."""
+    if not model_path.exists():
+        raise SystemExit(f"Không tìm thấy tệp mô hình: {model_path}")
+    t0 = time.perf_counter()
+    loaded = joblib.load(model_path)
+    load_ms = round((time.perf_counter() - t0) * 1000, 2)
+    if isinstance(loaded, dict) and "decision_tree" in loaded:
+        return loaded, load_ms
+    bundle = {
+        "decision_tree": loaded,
+        "surrogate_tree": loaded,
+        "random_forest": None,
+        "hybrid_model": None,
+        "feature_names": FEATURE_NAMES[: getattr(loaded, "n_features_in_", len(FEATURE_NAMES))],
+    }
+    return bundle, load_ms
+
+
+def predict_url(url: str, bundle: dict) -> dict:
+    """Run standalone offline prediction and Vietnamese XAI explanation for one URL."""
+    t0 = time.perf_counter()
+    features = extract_features(url)
+    reg_domain = get_registered_domain(url)
+    model_features = bundle.get("feature_names") or FEATURE_NAMES
+    vector = [features[name] for name in model_features]
+    clean_url = url.strip()
+
+    dt_model = bundle["decision_tree"]
+    surrogate_model = bundle.get("surrogate_tree") or dt_model
+    rf_model = bundle.get("random_forest")
+    hybrid_model = bundle.get("hybrid_model")
+
+    dt_score = _predict_pos_prob(dt_model, [vector])
+    surrogate_score = _predict_pos_prob(surrogate_model, [vector])
+    rf_score = _predict_pos_prob(rf_model, [vector]) if rf_model is not None else None
+    if hybrid_model is not None:
+        hybrid_probs = hybrid_model.predict_proba([clean_url], X_num=[vector])[0]
+        h_classes = list(hybrid_model.classes_)
+        hybrid_score = float(hybrid_probs[h_classes.index(1)]) if 1 in h_classes else 0.0
+        ngrams = hybrid_model.explain_suspicious_ngrams(clean_url, top_k=5)
+    else:
+        hybrid_score = None
+        ngrams = []
+
+    primary_score = (
+        hybrid_score
+        if hybrid_score is not None
+        else (rf_score if rf_score is not None else dt_score)
+    )
+    if primary_score >= 0.65:
+        risk_level = "high"
+        risk_label = "Nguy cơ cao — Mô hình lai phát hiện nhiều dấu hiệu lừa đảo (phishing)"
+    elif primary_score < 0.35 and (rf_score is None or rf_score < 0.60):
+        risk_level = "low"
+        risk_label = "Nguy cơ thấp theo cấu trúc chuỗi — Không thay thế xác minh thực tế"
+    else:
+        risk_level = "medium"
+        risk_label = "Cần kiểm tra thêm — Điểm nguy cơ ở vùng trung tính hoặc các mô hình chưa đồng thuận"
+
+    latency_ms = round((time.perf_counter() - t0) * 1000, 2)
+    return {
+        "url": clean_url,
+        "registered_domain": reg_domain,
+        "risk_level": risk_level,
+        "risk_label": risk_label,
+        "hybrid_score": round(hybrid_score, 4) if hybrid_score is not None else None,
+        "random_forest_score": round(rf_score, 4) if rf_score is not None else None,
+        "decision_tree_score": round(dt_score, 4),
+        "surrogate_score": round(surrogate_score, 4),
+        "suspicious_ngrams": ngrams,
+        "signals": build_human_signals(features),
+        "reasons": explain_tree_path_vi(surrogate_model, vector, model_features),
+        "latency_ms": latency_ms,
+    }
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Chạy suy luận ngoại tuyến SafeLink VN v2.0 từ model.joblib.")
+    parser.add_argument("urls", nargs="*", help="Danh sách URL cần kiểm tra.")
+    parser.add_argument("--file", type=Path, help="Đọc thêm URL từ tệp văn bản (mỗi dòng 1 URL).")
+    parser.add_argument("--model", type=Path, default=DEFAULT_MODEL_PATH, help="Đường dẫn tới model.joblib.")
+    parser.add_argument("--json", action="store_true", help="Xuất kết quả dạng JSON.")
+    args = parser.parse_args()
+
+    inputs = [u.strip() for u in args.urls if u.strip()]
+    if args.file:
+        if not args.file.exists():
+            raise SystemExit(f"Không tìm thấy tệp URL: {args.file}")
+        inputs.extend(line.strip() for line in args.file.read_text(encoding="utf-8").splitlines() if line.strip())
+
+    if not inputs:
+        parser.error("Hãy truyền ít nhất 1 URL hoặc dùng --file.")
+
+    bundle, load_ms = load_bundle(args.model)
+    results = []
+    for url in inputs:
+        try:
+            results.append(predict_url(url, bundle))
+        except ValueError as exc:
+            results.append({"url": url, "error": str(exc), "risk_level": "error"})
+
+    if args.json:
+        print(json.dumps({"model_load_ms": load_ms, "results": results}, ensure_ascii=False, indent=2))
+        return
+
+    print(f"Đã nạp mô hình độc lập ({args.model.name}) trong {load_ms:.2f} ms")
+    for item in results:
+        if "error" in item:
+            print(f"[ERROR] {item['url']} -> {item['error']}")
+            continue
+        print(
+            f"[{item['risk_level'].upper():6s}] Hyb={item['hybrid_score']:.3f} | "
+            f"RF={item['random_forest_score']:.3f} | DT={item['decision_tree_score']:.3f} | "
+            f"Surr={item['surrogate_score']:.3f} | {item['latency_ms']:.2f} ms | "
+            f"eTLD+1={item['registered_domain']} | {item['url']}"
+        )
+        if item["suspicious_ngrams"]:
+            chips = ", ".join(f"{g['ngram']}(+{g['contribution']:.2f})" for g in item["suspicious_ngrams"][:3])
+            print(f"   N-gram nổi bật: {chips}")
+        for reason in item["reasons"][:3]:
+            print(f"   - {reason}")
+
+
+if __name__ == "__main__":
+    main()

@@ -2,7 +2,7 @@
 
 **Đề tài:** SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL bằng đặc trưng chuỗi ngữ cảnh Việt Nam và học máy lai có khả năng giải thích bằng tiếng Việt.
 
-**Trạng thái:** Đã đồng bộ cấu trúc thư mục chuẩn Flask (`templates/`, `static/`, `data/`, `scripts/`, `reports/`, `tests/`), tích hợp bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện/kiểm định + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), mô hình đã huấn luyện sẵn (`model.joblib`) và báo cáo đối chứng 8 mô hình theo kiểm định chéo 5-fold (`eTLD+1`). Có thể chạy trực tiếp Web Demo cục bộ ngay qua `app.py`.
+**Trạng thái:** Đã đồng bộ cấu trúc thư mục chuẩn Flask (`templates/`, `static/`, `data/`, `scripts/`, `reports/`, `tests/`), tích hợp bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện/kiểm định + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), mô hình đã huấn luyện sẵn (`model.joblib`), công cụ suy luận độc lập (`predict.py`), báo cáo đối chứng 8 mô hình theo kiểm định chéo 5-fold (`eTLD+1`) và bản triển khai giao diện web trực tuyến tại **https://huggingface.co/spaces/maixuanvan/SafeLinkVN** (`https://maixuanvan-safelinkvn.hf.space`). Có thể chạy trực tiếp Web Demo cục bộ ngay qua `app.py` hoặc chạy độc lập qua `predict.py`.
 
 ---
 
@@ -18,7 +18,9 @@
 
 ```text
 SafeLinkVN/
-  app.py                          Flask UI/API chạy cục bộ (DT / RF / Hybrid + XAI tiếng Việt)
+  app.py                          Flask UI/API chạy cục bộ / production (DT / Surrogate / RF / Hybrid + XAI)
+  predict.py                      CLI trích xuất mô hình chạy độc lập hoàn toàn ngoại tuyến (không cần Flask)
+  Dockerfile                      Đóng gói chạy Web UI + model.joblib độc lập (cổng 7860)
   feature_extraction.py           24 đặc trưng URL + ngữ cảnh Việt Nam (100% offline)
   models.py                       RuleBasedURLClassifier, CharNgramURLClassifier, HybridURLClassifier
   prepare_dataset.py              Chuẩn hóa CSV, loại xung đột nhãn, khử trùng, SHA-256 & Shortcut Bias audit
@@ -69,17 +71,18 @@ Chi tiết SHA-256 từng tệp gốc và quy tắc xử lý được ghi đầy
 | Mô hình | 5-Fold CV F1 (Phishing) | 5-Fold CV PR-AUC | 5-Fold CV ROC-AUC | Recall @ 5% FPR | VN-Eval F1 (`vn_eval.csv`) | VN-Eval PR-AUC |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
 | `majority_baseline` | `0.6749` | `0.5094` | `0.5000` | `0.0000` | `0.6667` | `0.5000` |
-| `rule_based_baseline` | `0.2094` | `0.6758` | `0.6633` | `0.3027` | `0.1275` | `0.5791` |
-| `logistic_regression` | `0.7076` | `0.8322` | `0.8145` | `0.4297` | `0.7840` | `0.8755` |
-| `decision_tree` | `0.7922` | `0.8329` | `0.8525` | `0.4563` | `0.8928` | `0.8904` |
-| `random_forest` | `0.8373` | `0.9218` | `0.9188` | `0.6211` | `0.8755` | `0.9364` |
-| `hist_gradient_boosting` | `0.8464` | `0.9290` | `0.9253` | `0.6493` | `0.8857` | `0.9508` |
+| `rule_based_baseline` | `0.2094` | `0.6783` | `0.6651` | `0.3027` | `0.1275` | `0.5791` |
+| `logistic_regression` | `0.7076` | `0.8322` | `0.8145` | `0.4296` | `0.7840` | `0.8755` |
+| `decision_tree` | `0.7920` | `0.8328` | `0.8524` | `0.4559` | `0.8928` | `0.8904` |
+| `random_forest` | `0.8386` | `0.9221` | `0.9189` | `0.6267` | `0.8755` | `0.9364` |
+| `hist_gradient_boosting` | `0.8437` | `0.9287` | `0.9248` | `0.6577` | `0.8857` | `0.9508` |
 | `char_ngram_lr` | `0.9018` | `0.9628` | `0.9627` | `0.7956` | `0.9142` | `0.9759` |
-| **`hybrid_vn_char_lr` (Đề xuất)** | **`0.9099`** | **`0.9666`** | **`0.9679`** | **`0.8286`** | **`0.9329`** | **`0.9832`** |
+| **`hybrid_vn_char_lr` (Đề xuất)** | **`0.9097`** | **`0.9667`** | **`0.9679`** | **`0.8294`** | **`0.9329`** | **`0.9831`** |
 
 ### 2. Đóng góp đặc trưng Việt Nam, Cây giải thích thay thế & Kiểm thử ca biên
-- **Ablation (16 $\rightarrow$ 24 đặc trưng Việt Nam):** Tăng `+0.0144` F1 (`+0.0424` Recall) trên `Decision Tree` và `+0.0084` F1 (`+0.0154` Recall) trên `Random Forest`.
-- **Chưng cất Cây quyết định giải thích (*Surrogate Decision Tree*, `max_depth=5`):** Độ trung thực với `Hybrid` đạt `0.7722 ± 0.0298`.
+- **Ablation (16 → 24 đặc trưng Việt Nam):** Tăng `+0.0142` F1 trên `Decision Tree` và `+0.0097` F1 trên `Random Forest`.
+- **Chưng cất Cây quyết định giải thích (*Surrogate Decision Tree*, `max_depth=5`):** Độ trung thực với `Hybrid` đạt `0.7728 ± 0.0308`.
+- **Tập kiểm thử độc lập `vn_eval.csv` (1.022 URL, `0` trùng miền `eTLD+1`):** `hybrid_vn_char_lr` đạt `Precision = 0.9704`, `Recall = 0.8982`, `F1 = 0.9329`, `ROC-AUC = 0.9846` (ma trận nhầm lẫn `[TN=497, FP=14; FN=52, TP=459]`).
 - **Stress Suite (12 ca biên báo chí / giả mạo thương hiệu Việt / IDN / IP):** `hybrid_vn_char_lr` đạt **`11/12`** (cao hơn `decision_tree` `10/12`, `random_forest` `10/12`, `char_ngram_lr` `9/12`), phân biệt đúng bài báo `vnexpress.net/vietcombank-...` và phát hiện giả mạo `dichvucong-gov-vn.info`. Ca `portal.vietcombank.com.vn/login` vẫn được cảnh báo thận trọng do không dùng danh sách trắng cứng khi phân tích URL đơn lẻ.
 
 ![So sánh mô hình](reports/figures/model_comparison.png)
@@ -100,10 +103,19 @@ Chi tiết SHA-256 từng tệp gốc và quy tắc xử lý được ghi đầy
   ./.venv/bin/python -m pip install -r requirements.txt
   ```
 
-### Bước 2: Chạy ngay Web Demo cục bộ (với `model.joblib` đã huấn luyện sẵn)
-- **Windows:** `./.venv/Scripts/python.exe app.py`
-- **macOS / Linux:** `./.venv/bin/python app.py`
-- Mở trình duyệt tại **`http://127.0.0.1:5000`**.
+### Bước 2: Chạy suy luận độc lập qua CLI (`predict.py`) hoặc Web Demo (`app.py`)
+- **Chạy mô hình độc lập không cần mở web server:**
+  ```bash
+  python predict.py "https://dichvucong.gov.vn/" "http://v1etcombank-login.xyz/xacminh"
+  ```
+- **Chạy Web Demo cục bộ (`model.joblib` đã huấn luyện sẵn):**
+  - **Windows:** `./.venv/Scripts/python.exe app.py`
+  - **macOS / Linux:** `./.venv/bin/python app.py`
+  - Mở trình duyệt tại **`http://127.0.0.1:5000`**.
+- **Chạy qua Docker (môi trường sản phẩm, cổng `7860`):**
+  ```bash
+  docker build -t safelink-vn . && docker run -p 7860:7860 safelink-vn
+  ```
 
 ### Bước 3: Chạy kiểm thử tự động (`pytest`)
 - **Windows:** `./.venv/Scripts/python.exe -m pytest -v tests/test_safelink.py`

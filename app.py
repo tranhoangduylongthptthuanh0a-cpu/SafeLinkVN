@@ -1,8 +1,10 @@
 """Local SafeLink VN v2.0 demo. Analyzes URL text only and never contacts any host."""
 
 import json
+import os
 from pathlib import Path
 import threading
+import time
 
 from flask import Flask, jsonify, render_template, request
 import joblib
@@ -107,7 +109,8 @@ def _predict_pos_prob(clf, X_input) -> float:
 
 
 def analyze_single_url(url: str, bundle: dict) -> dict:
-    """Analyze a single URL string offline using Decision Tree, Random Forest, and Hybrid models."""
+    """Analyze a single URL string offline using Decision Tree, Surrogate, Random Forest, and Hybrid models."""
+    t0 = time.perf_counter()
     features = extract_features(url)
     reg_domain = get_registered_domain(url)
     model_features = bundle.get("feature_names") or FEATURE_NAMES
@@ -115,10 +118,12 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
     clean_url = url.strip()
 
     dt_model = bundle["decision_tree"]
+    surrogate_model = bundle.get("surrogate_tree") or dt_model
     rf_model = bundle.get("random_forest")
     hybrid_model = bundle.get("hybrid_model")
 
     phishing_score = _predict_pos_prob(dt_model, [vector])
+    surrogate_score = _predict_pos_prob(surrogate_model, [vector])
     ensemble_score = _predict_pos_prob(rf_model, [vector]) if rf_model is not None else None
     if hybrid_model is not None:
         hybrid_probs = hybrid_model.predict_proba([clean_url], X_num=[vector])[0]
@@ -137,20 +142,18 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
     dt_pred = int(phishing_score >= 0.5)
     primary_pred = int(primary_score >= 0.5)
     model_agreement = dt_pred == primary_pred
-    peak_score = max(phishing_score, primary_score)
 
-    if not model_agreement:
-        risk_level = "medium"
-        risk_label = "Cần kiểm tra thêm — Cây quyết định và Mô hình lai đánh giá chưa đồng thuận"
-    elif dt_pred == 1 and peak_score >= 0.65:
+    if primary_score >= 0.65:
         risk_level = "high"
-        risk_label = "Nguy cơ cao — Các mô hình đều xếp vào nhóm cần cảnh giác (phishing)"
-    elif dt_pred == 0 and peak_score < 0.35:
+        risk_label = "Nguy cơ cao — Mô hình lai phát hiện nhiều dấu hiệu lừa đảo (phishing)"
+    elif primary_score < 0.35 and (ensemble_score is None or ensemble_score < 0.60):
         risk_level = "low"
         risk_label = "Nguy cơ thấp theo cấu trúc chuỗi — Không thay thế xác minh thực tế"
     else:
         risk_level = "medium"
-        risk_label = "Cần kiểm tra thêm — Có một số dấu hiệu trung tính/nghi ngờ"
+        risk_label = "Cần kiểm tra thêm — Điểm nguy cơ ở vùng trung tính hoặc các mô hình chưa đồng thuận"
+
+    latency_ms = round((time.perf_counter() - t0) * 1000, 2)
 
     return {
         "url": clean_url,
@@ -158,14 +161,16 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
         "predicted_class": primary_pred,
         "dt_predicted_class": dt_pred,
         "phishing_score": round(phishing_score, 3),
+        "surrogate_score": round(surrogate_score, 3),
         "ensemble_score": round(ensemble_score, 3) if ensemble_score is not None else None,
         "hybrid_score": round(hybrid_score, 3) if hybrid_score is not None else None,
         "model_agreement": model_agreement,
         "risk_level": risk_level,
         "risk_label": risk_label,
-        "reasons": explain_tree_path_vi(dt_model, vector, model_features),
+        "reasons": explain_tree_path_vi(surrogate_model, vector, model_features),
         "signals": build_human_signals(features),
         "suspicious_ngrams": suspicious_ngrams,
+        "latency_ms": latency_ms,
         "feature_snapshot": {
             "url_length": int(features["url_length"]),
             "subdomain_count": int(features["subdomain_count"]),
@@ -271,4 +276,6 @@ def model_info():
 
 
 if __name__ == "__main__":
-    app.run(host="127.0.0.1", port=5000, debug=False)
+    host = os.environ.get("HOST", "127.0.0.1")
+    port = int(os.environ.get("PORT", "5000"))
+    app.run(host=host, port=port, debug=False)

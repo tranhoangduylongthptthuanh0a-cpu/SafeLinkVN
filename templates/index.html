@@ -88,7 +88,7 @@
       <h3>Dấu hiệu cấu trúc nổi bật</h3>
       <ul id="signals" class="signals-list"></ul>
 
-      <h3>Đường đi chi tiết của Cây quyết định</h3>
+      <h3>Đường đi giải thích tiếng Việt (Cây quyết định thay thế chưng cất từ Hybrid)</h3>
       <ol id="reasons" class="reasons-list"></ol>
 
       <p id="caution" class="caution"></p>
@@ -262,7 +262,8 @@
         const snap = data.feature_snapshot || {};
         document.getElementById('snapshot-bar').textContent =
           `Độ dài URL: ${snap.url_length ?? '—'} · Miền con thực: ${snap.subdomain_count ?? '—'} · ` +
-          `Entropy host: ${snap.host_entropy ?? '—'} · Độ giống thương hiệu: ${snap.brand_typosquat_similarity !== undefined ? `${(snap.brand_typosquat_similarity * 100).toFixed(0)}%` : '—'}`;
+          `Entropy host: ${snap.host_entropy ?? '—'} · Độ giống thương hiệu: ${snap.brand_typosquat_similarity !== undefined ? `${(snap.brand_typosquat_similarity * 100).toFixed(0)}%` : '—'} · ` +
+          `Thời gian suy luận: ${data.latency_ms !== undefined ? `${data.latency_ms} ms` : '—'}`;
 
         fillNgrams(data.suspicious_ngrams);
         fillSignals(data.signals);

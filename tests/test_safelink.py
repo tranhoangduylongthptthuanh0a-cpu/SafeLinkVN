@@ -21,6 +21,7 @@ from feature_extraction import (
     strip_scheme_for_ngram,
     validate_url_text,
 )
+import predict as predict_cli
 from prepare_dataset import prepare_dataset
 from train_model import train_and_evaluate
 
@@ -64,12 +65,18 @@ def test_shorteners_including_www_and_vn():
 
 
 def test_vn_news_false_positive_fixes_and_adversarial_variants():
-    # Official .gov.vn site
+    # Official .gov.vn site (must NOT match dichvucong inside registered domain)
     gov_feats = extract_features("https://dichvucong.gov.vn/p/home/dvc-trang-chu.html")
     assert gov_feats["is_vn_official_tld"] == 1
+    assert gov_feats["has_vn_suspicious_word"] == 0
     assert gov_feats["brand_in_host_wrong_domain"] == 0
     assert gov_feats["brand_in_path_with_action"] == 0
     assert gov_feats["fake_gov_edu_pattern"] == 0
+
+    # Official bank homepage (must NOT match 'bank' inside registered domain vietcombank.com.vn)
+    vcb_home = extract_features("https://www.vietcombank.com.vn/")
+    assert vcb_home["has_suspicious_word"] == 0
+    assert vcb_home["brand_in_host_wrong_domain"] == 0
 
     # News article mentioning bank/dichvucong/vneid MUST NOT trigger host brand/fake_gov false positives
     news_bank = extract_features("https://vnexpress.net/vietcombank-tang-lai-suat-tiet-kiem-4700000.html")
@@ -267,3 +274,11 @@ def test_train_and_evaluate_v2_end_to_end_and_flask_api(tmp_path: Path):
     assert info_ok["feature_count_total"] == 24
     assert info_ok["hybrid_f1"] is not None
     assert info_ok["surrogate_fidelity"] is not None
+
+    # Test standalone predict CLI module on the saved model bundle
+    loaded_bundle, load_ms = predict_cli.load_bundle(model_path)
+    assert load_ms >= 0
+    pred_phish = predict_cli.predict_url("http://v1etcombank-login.xyz/xacminh", loaded_bundle)
+    assert pred_phish["registered_domain"] == "v1etcombank-login.xyz"
+    assert pred_phish["hybrid_score"] is not None and pred_phish["reasons"]
+    assert pred_phish["risk_level"] in {"high", "medium", "low"}
