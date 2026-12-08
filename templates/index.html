@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SafeLink VN — Phân tích nguy cơ chuỗi URL</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <p class="eyebrow">CÔNG CỤ HỌC TẬP AN TOÀN THÔNG TIN · NGOẠI TUYẾN</p>
+      <h1>SafeLink VN</h1>
+      <p class="subtitle">Phân tích chuỗi URL ngoại tuyến kết hợp 24 đặc trưng ngữ cảnh Việt Nam và mô hình lai Char N-gram có giải thích tiếng Việt.</p>
+    </header>
+
+    <section id="model-card" class="panel model-card" aria-live="polite">
+      <div class="model-card-header">
+        <strong>Trạng thái mô hình kiểm định</strong>
+        <span id="model-badge" class="badge badge-info">Đang kiểm tra…</span>
+      </div>
+      <p id="model-meta" class="muted">Đang đọc thông số huấn luyện cục bộ…</p>
+    </section>
+
+    <section class="panel">
+      <div class="tabs" role="tablist" aria-label="Chế độ phân tích">
+        <button id="tab-single" class="tab active" type="button" role="tab" aria-selected="true">Phân tích 1 URL</button>
+        <button id="tab-batch" class="tab" type="button" role="tab" aria-selected="false">Phân tích nhiều URL (tối đa 20)</button>
+      </div>
+
+      <div id="pane-single">
+        <label for="url-input">Đường dẫn URL cần kiểm tra</label>
+        <textarea id="url-input" maxlength="2048" placeholder="Dán chuỗi URL bắt đầu bằng http:// hoặc https://"></textarea>
+
+        <div class="samples-box">
+          <span class="samples-title">Thử nhanh 5 tình huống mẫu (an toàn, không truy cập mạng):</span>
+          <div class="samples-row">
+            <button type="button" class="sample-btn" data-url="https://thpt-mau.edu.vn/thong-bao/lich-hoc-2026">Trang .edu.vn hợp lệ</button>
+            <button type="button" class="sample-btn" data-url="https://bao-mau.vn/vietcombank-tang-lai-suat-tiet-kiem-2026">Tin báo chí nhắc ngân hàng</button>
+            <button type="button" class="sample-btn" data-url="http://v1etcombank-login.xyz/xacminh">Giả mạo ngân hàng (1→i)</button>
+            <button type="button" class="sample-btn" data-url="https://dichvucong-gov-vn.info/ho-so/cap-nhat-vneid">Giả mạo dịch vụ công</button>
+            <button type="button" class="sample-btn" data-url="http://192.0.2.45:8080/login/verify-account">Địa chỉ IP + cổng lạ</button>
+          </div>
+        </div>
+
+        <button id="analyze-button" class="primary-btn" type="button">Phân tích chuỗi URL</button>
+      </div>
+
+      <div id="pane-batch" hidden>
+        <label for="batch-input">Danh sách URL (mỗi dòng 1 URL, tối đa 20 dòng)</label>
+        <textarea id="batch-input" rows="6" placeholder="https://thpt-mau.edu.vn/thong-bao&#10;http://v1etcombank-login.xyz/xacminh"></textarea>
+        <button id="batch-button" class="primary-btn" type="button">Phân tích danh sách</button>
+      </div>
+
+      <p class="privacy">Cam kết an toàn: SafeLink VN chỉ đọc văn bản chuỗi URL, tuyệt đối không gửi yêu cầu HTTP, không phân giải DNS và không lưu lịch sử URL bạn nhập.</p>
+    </section>
+
+    <p id="message" role="status" class="message"></p>
+
+    <section id="result" class="panel result" aria-live="polite" hidden>
+      <div class="result-head">
+        <span id="risk-badge" class="badge"></span>
+        <span id="reg-domain" class="domain-pill"></span>
+      </div>
+      <h2 id="risk"></h2>
+      <p id="disagreement-note" class="disagreement" hidden>Lưu ý: Cây quyết định và Mô hình lai đang cho nhận định khác nhau ở ngưỡng 50%. Hãy kiểm tra kỹ các dấu hiệu và đường đi bên dưới trước khi kết luận.</p>
+
+      <div class="scores-grid">
+        <div class="score-box">
+          <span class="score-label">Decision Tree (Giải thích nhánh)</span>
+          <strong id="score-dt" class="score-value"></strong>
+        </div>
+        <div class="score-box">
+          <span class="score-label">Random Forest (Đối chứng)</span>
+          <strong id="score-rf" class="score-value"></strong>
+        </div>
+        <div class="score-box score-box-hybrid">
+          <span class="score-label">Hybrid VN + Char N-gram</span>
+          <strong id="score-hybrid" class="score-value"></strong>
+        </div>
+      </div>
+
+      <div id="snapshot-bar" class="snapshot-bar"></div>
+
+      <h3>Cụm ký tự nghi ngờ có trọng số cao (Char N-gram)</h3>
+      <div id="ngrams" class="ngram-chips"></div>
+
+      <h3>Dấu hiệu cấu trúc nổi bật</h3>
+      <ul id="signals" class="signals-list"></ul>
+
+      <h3>Đường đi chi tiết của Cây quyết định</h3>
+      <ol id="reasons" class="reasons-list"></ol>
+
+      <p id="caution" class="caution"></p>
+    </section>
+
+    <section id="batch-result" class="panel" aria-live="polite" hidden>
+      <h2>Kết quả phân tích hàng loạt</h2>
+      <p id="batch-summary" class="muted"></p>
+      <div class="table-wrap">
+        <table class="batch-table">
+          <thead>
+            <tr>
+              <th>URL</th>
+              <th>Tên miền gốc (eTLD+1)</th>
+              <th>Mức cảnh báo</th>
+              <th>Điểm DT / RF / Hybrid</th>
+            </tr>
+          </thead>
+          <tbody id="batch-tbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer>Sản phẩm nghiên cứu thử nghiệm · Phân tích ngoại tuyến · Không thay thế xác minh qua kênh chính thức</footer>
+  </main>
+
+  <script>
+    const tabSingle = document.getElementById('tab-single');
+    const tabBatch = document.getElementById('tab-batch');
+    const paneSingle = document.getElementById('pane-single');
+    const paneBatch = document.getElementById('pane-batch');
+    const urlInput = document.getElementById('url-input');
+    const batchInput = document.getElementById('batch-input');
+    const analyzeBtn = document.getElementById('analyze-button');
+    const batchBtn = document.getElementById('batch-button');
+    const resultBox = document.getElementById('result');
+    const batchResultBox = document.getElementById('batch-result');
+    const messageEl = document.getElementById('message');
+
+    function setTab(mode) {
+      const isSingle = mode === 'single';
+      tabSingle.classList.toggle('active', isSingle);
+      tabBatch.classList.toggle('active', !isSingle);
+      tabSingle.setAttribute('aria-selected', String(isSingle));
+      tabBatch.setAttribute('aria-selected', String(!isSingle));
+      paneSingle.hidden = !isSingle;
+      paneBatch.hidden = isSingle;
+      messageEl.textContent = '';
+    }
+
+    tabSingle.addEventListener('click', () => setTab('single'));
+    tabBatch.addEventListener('click', () => setTab('batch'));
+
+    document.querySelectorAll('.sample-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        urlInput.value = btn.dataset.url || '';
+        setTab('single');
+      });
+    });
+
+    function riskBadgeText(level) {
+      if (level === 'high') return 'NGUY CƠ CAO';
+      if (level === 'medium') return 'CẦN KIỂM TRA THÊM';
+      if (level === 'low') return 'NGUY CƠ THẤP';
+      return 'LỖI ĐẦU VÀO';
+    }
+
+    function fmtPct(val) {
+      return val !== null && val !== undefined ? `${(val * 100).toFixed(1)}%` : '—';
+    }
+
+    function fillNgrams(items) {
+      const box = document.getElementById('ngrams');
+      box.replaceChildren();
+      if (!items || !items.length) {
+        const span = document.createElement('span');
+        span.className = 'muted';
+        span.textContent = 'Không có cụm ký tự nổi bật theo chiều phishing.';
+        box.appendChild(span);
+        return;
+      }
+      items.forEach((item) => {
+        const chip = document.createElement('span');
+        chip.className = 'ngram-chip';
+        chip.textContent = `"${item.ngram}" (+${item.contribution.toFixed(2)})`;
+        box.appendChild(chip);
+      });
+    }
+
+    function fillSignals(items) {
+      const list = document.getElementById('signals');
+      list.replaceChildren();
+      if (!items || !items.length) {
+        const li = document.createElement('li');
+        li.className = 'signal-item signal-info';
+        li.textContent = 'Không thấy dấu hiệu cảnh báo trong bộ quy tắc gợi ý. Điều này không đồng nghĩa URL an toàn.';
+        list.appendChild(li);
+        return;
+      }
+      items.forEach((item) => {
+        const li = document.createElement('li');
+        li.className = `signal-item signal-${item.level || 'info'}`;
+        li.textContent = item.text;
+        list.appendChild(li);
+      });
+    }
+
+    function fillReasons(items) {
+      const list = document.getElementById('reasons');
+      list.replaceChildren();
+      const rows = items && items.length ? items : ['Mô hình không trả về nhánh giải thích.'];
+      rows.forEach((text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        list.appendChild(li);
+      });
+    }
+
+    async function loadModelInfo() {
+      const badge = document.getElementById('model-badge');
+      const meta = document.getElementById('model-meta');
+      try {
+        const res = await fetch('/model-info');
+        const info = await res.json();
+        if (!info.available) {
+          badge.textContent = info.model_loaded ? 'Đã nạp mô hình' : 'Chưa huấn luyện';
+          badge.className = `badge ${info.model_loaded ? 'badge-medium' : 'badge-high'}`;
+          meta.textContent = info.message;
+          return;
+        }
+        badge.textContent = 'Sẵn sàng kiểm tra';
+        badge.className = 'badge badge-low';
+        const dtF1 = info.decision_tree_f1 ? `${(info.decision_tree_f1.mean * 100).toFixed(1)}%` : 'N/A';
+        const hyF1 = info.hybrid_f1 ? `${(info.hybrid_f1.mean * 100).toFixed(1)}%` : 'N/A';
+        const prAuc = info.hybrid_pr_auc ? `${(info.hybrid_pr_auc.mean * 100).toFixed(1)}%` : 'N/A';
+        const surrFid = info.surrogate_fidelity ? `${(info.surrogate_fidelity.mean * 100).toFixed(1)}%` : 'N/A';
+        meta.textContent =
+          `Dữ liệu: ${info.unique_urls} URL / ${info.unique_registered_domains} eTLD+1 · ` +
+          `${info.feature_count_total} đặc trưng · 5-fold F1: DT ${dtF1}, Hybrid ${hyF1} (PR-AUC ${prAuc}) · ` +
+          `Độ trung thực Surrogate Tree: ${surrFid}.`;
+      } catch {
+        badge.textContent = 'Không đọc được thông tin';
+        badge.className = 'badge badge-medium';
+      }
+    }
+
+    analyzeBtn.addEventListener('click', async () => {
+      resultBox.hidden = true;
+      batchResultBox.hidden = true;
+      messageEl.textContent = 'Đang phân tích chuỗi URL ngoại tuyến…';
+      try {
+        const response = await fetch('/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: urlInput.value })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Không thể phân tích URL.');
+
+        const badge = document.getElementById('risk-badge');
+        badge.textContent = riskBadgeText(data.risk_level);
+        badge.className = `badge badge-${data.risk_level}`;
+        document.getElementById('reg-domain').textContent = `Tên miền gốc (eTLD+1): ${data.registered_domain}`;
+        document.getElementById('risk').textContent = data.risk_label;
+        document.getElementById('disagreement-note').hidden = Boolean(data.model_agreement);
+
+        document.getElementById('score-dt').textContent = fmtPct(data.phishing_score);
+        document.getElementById('score-rf').textContent = fmtPct(data.ensemble_score);
+        document.getElementById('score-hybrid').textContent = fmtPct(data.hybrid_score);
+
+        const snap = data.feature_snapshot || {};
+        document.getElementById('snapshot-bar').textContent =
+          `Độ dài URL: ${snap.url_length ?? '—'} · Miền con thực: ${snap.subdomain_count ?? '—'} · ` +
+          `Entropy host: ${snap.host_entropy ?? '—'} · Độ giống thương hiệu: ${snap.brand_typosquat_similarity !== undefined ? `${(snap.brand_typosquat_similarity * 100).toFixed(0)}%` : '—'}`;
+
+        fillNgrams(data.suspicious_ngrams);
+        fillSignals(data.signals);
+        fillReasons(data.reasons);
+        document.getElementById('caution').textContent = data.caution;
+
+        resultBox.hidden = false;
+        messageEl.textContent = '';
+      } catch (error) {
+        messageEl.textContent = error.message;
+      }
+    });
+
+    batchBtn.addEventListener('click', async () => {
+      resultBox.hidden = true;
+      batchResultBox.hidden = true;
+      messageEl.textContent = 'Đang phân tích danh sách URL ngoại tuyến…';
+      const urls = batchInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+      try {
+        const response = await fetch('/analyze-batch', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ urls })
+        });
+        const data = await response.json();
+        if (!response.ok) throw new Error(data.error || 'Không thể phân tích danh sách.');
+
+        const sum = data.summary;
+        document.getElementById('batch-summary').textContent =
+          `Tổng ${data.results.length} URL · Nguy cơ cao: ${sum.high} · Cần kiểm tra thêm: ${sum.medium} · Nguy cơ thấp: ${sum.low} · Lỗi: ${sum.error}`;
+
+        const tbody = document.getElementById('batch-tbody');
+        tbody.replaceChildren();
+        data.results.forEach((item) => {
+          const tr = document.createElement('tr');
+          const tdUrl = document.createElement('td');
+          tdUrl.className = 'mono-cell';
+          tdUrl.textContent = item.url;
+
+          const tdDom = document.createElement('td');
+          tdDom.textContent = item.registered_domain || '—';
+
+          const tdRisk = document.createElement('td');
+          const span = document.createElement('span');
+          span.className = `badge badge-${item.risk_level}`;
+          span.textContent = item.error ? `LỖI: ${item.error}` : riskBadgeText(item.risk_level);
+          tdRisk.appendChild(span);
+
+          const tdScore = document.createElement('td');
+          tdScore.textContent = item.error
+            ? '—'
+            : `${fmtPct(item.phishing_score)} / ${fmtPct(item.ensemble_score)} / ${fmtPct(item.hybrid_score)}`;
+
+          tr.append(tdUrl, tdDom, tdRisk, tdScore);
+          tbody.appendChild(tr);
+        });
+
+        batchResultBox.hidden = false;
+        messageEl.textContent = '';
+      } catch (error) {
+        messageEl.textContent = error.message;
+      }
+    });
+
+    loadModelInfo();
+  </script>
+</body>
+</html>

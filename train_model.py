@@ -1,39 +1,79 @@
-"""Train an explainable decision tree from a documented local CSV."""
+"""Train & compare 8 URL models (v2.0): eTLD+1 5-fold CV, Ablation, Surrogate XAI, Stress Suite."""
 
+import argparse
 import csv
+from datetime import datetime, timezone
 import json
 from pathlib import Path
-from urllib.parse import urlsplit
 
 import joblib
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
 from sklearn.dummy import DummyClassifier
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.linear_model import LogisticRegression
 from sklearn.metrics import (
+    accuracy_score,
+    average_precision_score,
     balanced_accuracy_score,
     confusion_matrix,
     f1_score,
+    precision_recall_curve,
     precision_score,
     recall_score,
+    roc_auc_score,
+    roc_curve,
 )
-from sklearn.model_selection import GroupShuffleSplit
-from sklearn.tree import DecisionTreeClassifier
+from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler
+from sklearn.tree import DecisionTreeClassifier, export_text
 
-from feature_extraction import FEATURE_NAMES, extract_features
+from feature_extraction import (
+    BASE_FEATURE_NAMES,
+    FEATURE_NAMES,
+    build_human_signals,
+    defang_url,
+    extract_features,
+    get_registered_domain,
+)
+from models import CharNgramURLClassifier, HybridURLClassifier, RuleBasedURLClassifier
 
 
 ROOT = Path(__file__).resolve().parent
-DATA_PATH = ROOT / "data" / "urls.csv"
-MODEL_PATH = ROOT / "model.joblib"
-REPORT_PATH = ROOT / "reports" / "latest_evaluation.json"
+DEFAULT_DATA_PATH = ROOT / "data" / "urls.csv"
+DEFAULT_VN_EVAL_PATH = ROOT / "data" / "vn_eval.csv"
+DEFAULT_MODEL_PATH = ROOT / "model.joblib"
+DEFAULT_REPORT_DIR = ROOT / "reports"
 REQUIRED_COLUMNS = {"url", "label", "source", "source_date"}
 
+STRESS_SUITE_CASES = [
+    ("https://thpt-mau.edu.vn/thong-bao/lich-hoc-2026", 0, "Trang giáo dục .edu.vn"),
+    ("https://dichvucong.gov.vn/p/home/dvc-trang-chu.html", 0, "Cổng dịch vụ công chính thức"),
+    ("https://portal.vietcombank.com.vn/login", 0, "Tên miền phụ chính thức ngân hàng"),
+    ("https://vnexpress.net/vietcombank-tang-lai-suat-tiet-kiem-4700000.html", 0, "Báo chí nhắc tên ngân hàng"),
+    ("https://tuoitre.vn/huong-dan-cap-nhat-dichvucong-vneid-muc-2.htm", 0, "Báo chí hướng dẫn VNeID"),
+    ("https://congthongtin-mau.org.vn/tin-tuc/thong-bao-tuyen-sinh-2026", 0, "Tin tức có đường dẫn dài"),
+    ("http://v1etcombank-login.xyz/xacminh", 1, "Typosquatting 1->i ngân hàng"),
+    ("http://m0mo-quatang.top/nhanthuong", 1, "Typosquatting 0->o ví điện tử"),
+    ("https://dichvucong-gov-vn.info/ho-so/vneid", 1, "Giả mạo mẫu gov-vn trên .info"),
+    ("https://ngânhàng.vn/dangnhap", 1, "IDN homograph có dấu tiếng Việt"),
+    ("http://192.0.2.45:8080/login/verify-account", 1, "Địa chỉ IP kèm cổng lạ"),
+    ("https://vietcombank.xacminh-baomat.xyz/otp", 1, "Subdomain lồng tên thương hiệu"),
+]
 
-def load_rows():
-    if not DATA_PATH.exists():
+
+def load_rows(
+    data_path: Path, min_rows: int = 20, min_domains: int = 6, min_per_class: int = 5
+) -> list[dict]:
+    if not data_path.exists():
         raise SystemExit(
-            "Chưa có data/urls.csv. Hãy tạo dữ liệu có nguồn được ghi trong "
-            "data/PROVENANCE.md; không dùng dòng dữ liệu tự tạo làm kết quả nghiên cứu."
+            f"Chưa có {data_path}. Hãy chuẩn bị dữ liệu có nguồn trong data/PROVENANCE.md; "
+            "không dùng dữ liệu tự tạo làm kết quả nghiên cứu."
         )
-    with DATA_PATH.open("r", encoding="utf-8-sig", newline="") as stream:
+    with data_path.open("r", encoding="utf-8-sig", newline="") as stream:
         reader = csv.DictReader(stream)
         if not reader.fieldnames or not REQUIRED_COLUMNS.issubset(reader.fieldnames):
             raise SystemExit("CSV phải có các cột url,label,source,source_date.")
@@ -53,87 +93,665 @@ def load_rows():
                 raise SystemExit(f"Dòng {line_number}: thiếu nguồn hoặc ngày nguồn.")
             try:
                 features = extract_features(url)
+                reg_domain = get_registered_domain(url)
             except ValueError as exc:
                 raise SystemExit(f"Dòng {line_number}: {exc}") from exc
-            key = url.strip()
-            if key in seen:
+            if url in seen:
                 continue
-            seen.add(key)
-            host = (urlsplit(url).hostname or "").lower()
-            rows.append({"features": features, "label": label, "host": host})
-    if len(rows) < 20:
-        raise SystemExit("Cần ít nhất 20 URL duy nhất để chạy thử kỹ thuật; đây không phải mức mẫu được nhà trường quy định.")
+            seen.add(url)
+            rows.append({
+                "url": url,
+                "features": features,
+                "label": label,
+                "domain": reg_domain,
+                "source": source,
+            })
+
+    if len(rows) < min_rows:
+        raise SystemExit(f"Cần ít nhất {min_rows} URL duy nhất để chạy kiểm định.")
     labels = [row["label"] for row in rows]
     if set(labels) != {0, 1}:
         raise SystemExit("Dữ liệu cần có cả nhãn 0 (benign) và 1 (phishing).")
-    if min(labels.count(0), labels.count(1)) < 5:
-        raise SystemExit("Cần ít nhất 5 dòng ở mỗi lớp để chương trình thử tách dữ liệu.")
-    if len({row["host"] for row in rows}) < 6:
-        raise SystemExit("Cần ít nhất 6 hostname khác nhau để thử tách theo hostname.")
+    if min(labels.count(0), labels.count(1)) < min_per_class:
+        raise SystemExit(f"Cần ít nhất {min_per_class} dòng ở mỗi lớp để chạy kiểm định.")
+    if len({row["domain"] for row in rows}) < min_domains:
+        raise SystemExit(f"Cần ít nhất {min_domains} tên miền đăng ký (eTLD+1) khác nhau.")
     return rows
 
 
-def main():
-    rows = load_rows()
-    x = [[row["features"][name] for name in FEATURE_NAMES] for row in rows]
-    y = [row["label"] for row in rows]
-    groups = [row["host"] for row in rows]
-
-    splitter = GroupShuffleSplit(n_splits=30, test_size=0.25, random_state=42)
-    split = None
-    for train_idx, test_idx in splitter.split(x, y, groups):
-        train_labels = {y[i] for i in train_idx}
-        test_labels = {y[i] for i in test_idx}
-        if train_labels == {0, 1} and test_labels == {0, 1}:
-            split = (train_idx, test_idx)
-            break
-    if split is None:
-        raise SystemExit("Không tìm được phép tách theo hostname có đủ hai lớp. Cần thêm dữ liệu có nguồn, không đổi nhãn để ép chạy.")
-
-    train_idx, test_idx = split
-    evaluation_model = DecisionTreeClassifier(
-        max_depth=5, min_samples_leaf=3, class_weight="balanced", random_state=42
-    )
-    evaluation_model.fit([x[i] for i in train_idx], [y[i] for i in train_idx])
-    predictions = evaluation_model.predict([x[i] for i in test_idx])
-    truth = [y[i] for i in test_idx]
-
-    baseline = DummyClassifier(strategy="most_frequent")
-    baseline.fit([x[i] for i in train_idx], [y[i] for i in train_idx])
-    baseline_predictions = baseline.predict([x[i] for i in test_idx])
-
-    def score_pack(actual, predicted):
-        return {
-            "precision_phishing": precision_score(actual, predicted, pos_label=1, zero_division=0),
-            "recall_phishing": recall_score(actual, predicted, pos_label=1, zero_division=0),
-            "f1_phishing": f1_score(actual, predicted, pos_label=1, zero_division=0),
-            "balanced_accuracy": balanced_accuracy_score(actual, predicted),
-            "confusion_matrix_labels_0_then_1": confusion_matrix(actual, predicted, labels=[0, 1]).tolist(),
-        }
-
-    report = {
-        "note": "Kết quả tự sinh khi người dùng chạy chương trình trên data/urls.csv; chưa có số liệu được điền sẵn.",
-        "split": "GroupShuffleSplit by exact hostname; test_size=0.25; random_state=42",
-        "unique_urls": len(rows),
-        "unique_hostnames": len(set(groups)),
-        "train_rows": len(train_idx),
-        "test_rows": len(test_idx),
-        "train_hostnames": len({groups[i] for i in train_idx}),
-        "test_hostnames": len({groups[i] for i in test_idx}),
-        "decision_tree": score_pack(truth, predictions),
-        "majority_class_baseline": score_pack(truth, baseline_predictions),
+def _build_tabular_models(feature_names: list[str]) -> dict[str, object]:
+    return {
+        "majority_baseline": DummyClassifier(strategy="most_frequent"),
+        "rule_based_baseline": RuleBasedURLClassifier(feature_names=feature_names),
+        "decision_tree": DecisionTreeClassifier(
+            max_depth=5, min_samples_leaf=5, class_weight="balanced", random_state=42
+        ),
+        "logistic_regression": Pipeline([
+            ("scaler", StandardScaler()),
+            ("clf", LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)),
+        ]),
+        "random_forest": RandomForestClassifier(
+            n_estimators=150, max_depth=12, min_samples_leaf=3, class_weight="balanced", n_jobs=-1, random_state=42
+        ),
+        "hist_gradient_boosting": HistGradientBoostingClassifier(
+            max_depth=6, max_iter=150, class_weight="balanced", random_state=42
+        ),
     }
 
-    deployed_model = DecisionTreeClassifier(
-        max_depth=5, min_samples_leaf=3, class_weight="balanced", random_state=42
+
+def _safe_scores(y_true, y_pred, y_prob) -> dict[str, float | None]:
+    auc = None
+    pr_auc = None
+    if len(set(y_true)) == 2 and y_prob is not None:
+        try:
+            auc = float(roc_auc_score(y_true, y_prob))
+        except ValueError:
+            auc = None
+        try:
+            pr_auc = float(average_precision_score(y_true, y_prob))
+        except ValueError:
+            pr_auc = None
+    return {
+        "precision_phishing": float(precision_score(y_true, y_pred, pos_label=1, zero_division=0)),
+        "recall_phishing": float(recall_score(y_true, y_pred, pos_label=1, zero_division=0)),
+        "f1_phishing": float(f1_score(y_true, y_pred, pos_label=1, zero_division=0)),
+        "balanced_accuracy": float(balanced_accuracy_score(y_true, y_pred)),
+        "roc_auc": auc,
+        "pr_auc": pr_auc,
+    }
+
+
+def _recall_at_max_fpr(y_true: np.ndarray, y_prob: np.ndarray, max_fpr: float) -> float | None:
+    if len(set(y_true)) < 2:
+        return None
+    fpr, tpr, _ = roc_curve(y_true, y_prob)
+    valid = tpr[fpr <= max_fpr]
+    return round(float(np.max(valid)), 4) if len(valid) else 0.0
+
+
+def _summarize_cv(y: np.ndarray, fold_metrics: list[dict], oof_pred: np.ndarray, oof_prob: np.ndarray) -> dict:
+    summary = {}
+    for metric_name in (
+        "precision_phishing",
+        "recall_phishing",
+        "f1_phishing",
+        "balanced_accuracy",
+        "roc_auc",
+        "pr_auc",
+    ):
+        vals = [m[metric_name] for m in fold_metrics if m[metric_name] is not None]
+        if vals:
+            summary[metric_name] = {
+                "mean": round(float(np.mean(vals)), 4),
+                "std": round(float(np.std(vals)), 4),
+            }
+        else:
+            summary[metric_name] = {"mean": None, "std": None}
+
+    summary["recall_at_fpr_5pct"] = _recall_at_max_fpr(y, oof_prob, 0.05)
+    summary["recall_at_fpr_1pct"] = _recall_at_max_fpr(y, oof_prob, 0.01)
+    summary["oof_confusion_matrix_labels_0_then_1"] = confusion_matrix(
+        y, oof_pred, labels=[0, 1]
+    ).tolist()
+    summary["_oof_pred"] = oof_pred
+    summary["_oof_prob"] = oof_prob
+    return summary
+
+
+def _evaluate_tabular_cv(X: np.ndarray, y: np.ndarray, folds: list[tuple], model_factory) -> dict:
+    fold_metrics = []
+    oof_pred = np.zeros_like(y)
+    oof_prob = np.zeros(len(y), dtype=float)
+
+    for train_idx, test_idx in folds:
+        model = model_factory()
+        model.fit(X[train_idx], y[train_idx])
+        pred = model.predict(X[test_idx])
+        if hasattr(model, "predict_proba"):
+            proba = model.predict_proba(X[test_idx])
+            classes = list(model.classes_)
+            prob1 = proba[:, classes.index(1)] if 1 in classes else np.zeros(len(test_idx))
+        else:
+            prob1 = pred.astype(float)
+
+        oof_pred[test_idx] = pred
+        oof_prob[test_idx] = prob1
+        fold_metrics.append(_safe_scores(y[test_idx], pred, prob1))
+
+    return _summarize_cv(y, fold_metrics, oof_pred, oof_prob)
+
+
+def _evaluate_text_cv(
+    urls: np.ndarray, X_num: np.ndarray | None, y: np.ndarray, folds: list[tuple], model_factory, is_hybrid: bool
+) -> dict:
+    fold_metrics = []
+    oof_pred = np.zeros_like(y)
+    oof_prob = np.zeros(len(y), dtype=float)
+
+    for train_idx, test_idx in folds:
+        model = model_factory()
+        u_train = urls[train_idx].tolist()
+        u_test = urls[test_idx].tolist()
+        if is_hybrid:
+            model.fit(u_train, y[train_idx], X_num=X_num[train_idx])
+            proba = model.predict_proba(u_test, X_num=X_num[test_idx])
+        else:
+            model.fit(u_train, y[train_idx])
+            proba = model.predict_proba(u_test)
+        classes = list(model.classes_)
+        prob1 = proba[:, classes.index(1)] if 1 in classes else np.zeros(len(test_idx))
+        pred = (prob1 >= 0.5).astype(int)
+
+        oof_pred[test_idx] = pred
+        oof_prob[test_idx] = prob1
+        fold_metrics.append(_safe_scores(y[test_idx], pred, prob1))
+
+    return _summarize_cv(y, fold_metrics, oof_pred, oof_prob)
+
+
+def _evaluate_surrogate_distillation(
+    urls: np.ndarray, X_full: np.ndarray, y: np.ndarray, folds: list[tuple]
+) -> dict:
+    """Train a shallow DecisionTree mimicking HybridURLClassifier and measure fidelity."""
+    fidelities = []
+    gt_f1s = []
+    gt_bas = []
+
+    for train_idx, test_idx in folds:
+        hybrid = HybridURLClassifier(feature_names=FEATURE_NAMES)
+        hybrid.fit(urls[train_idx].tolist(), y[train_idx], X_num=X_full[train_idx])
+        hybrid_train_pred = hybrid.predict(urls[train_idx].tolist(), X_num=X_full[train_idx])
+        hybrid_test_pred = hybrid.predict(urls[test_idx].tolist(), X_num=X_full[test_idx])
+
+        surrogate = DecisionTreeClassifier(
+            max_depth=5, min_samples_leaf=5, class_weight="balanced", random_state=42
+        )
+        surrogate.fit(X_full[train_idx], hybrid_train_pred)
+        surr_test_pred = surrogate.predict(X_full[test_idx])
+
+        fidelities.append(float(accuracy_score(hybrid_test_pred, surr_test_pred)))
+        gt_f1s.append(float(f1_score(y[test_idx], surr_test_pred, pos_label=1, zero_division=0)))
+        gt_bas.append(float(balanced_accuracy_score(y[test_idx], surr_test_pred)))
+
+    return {
+        "max_depth": 5,
+        "surrogate_fidelity_to_hybrid": {
+            "mean": round(float(np.mean(fidelities)), 4),
+            "std": round(float(np.std(fidelities)), 4),
+        },
+        "surrogate_f1_vs_ground_truth": {
+            "mean": round(float(np.mean(gt_f1s)), 4),
+            "std": round(float(np.std(gt_f1s)), 4),
+        },
+        "surrogate_balanced_accuracy": {
+            "mean": round(float(np.mean(gt_bas)), 4),
+            "std": round(float(np.std(gt_bas)), 4),
+        },
+    }
+
+
+def _export_error_analysis(rows: list[dict], oof_pred: np.ndarray, oof_prob: np.ndarray, out_csv: Path) -> dict:
+    fps = []
+    fns = []
+    for idx, row in enumerate(rows):
+        y_true = row["label"]
+        y_hat = int(oof_pred[idx])
+        if y_true == 0 and y_hat == 1:
+            error_type = "False Positive (Lành tính bị báo nhầm)"
+            bucket = fps
+        elif y_true == 1 and y_hat == 0:
+            error_type = "False Negative (Lừa đảo bị bỏ sót)"
+            bucket = fns
+        else:
+            continue
+        signals = "; ".join(sig["text"] for sig in build_human_signals(row["features"])) or "Không kích hoạt cảnh báo rõ ràng"
+        bucket.append({
+            "error_type": error_type,
+            "defanged_url": defang_url(row["url"]),
+            "true_label": y_true,
+            "pred_label": y_hat,
+            "phishing_score": round(float(oof_prob[idx]), 4),
+            "registered_domain": row["domain"],
+            "triggered_signals": signals,
+        })
+
+    fps.sort(key=lambda item: -item["phishing_score"])
+    fns.sort(key=lambda item: item["phishing_score"])
+    selected = fps[:50] + fns[:50]
+
+    out_csv.parent.mkdir(parents=True, exist_ok=True)
+    with out_csv.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(
+            stream,
+            fieldnames=[
+                "error_type",
+                "defanged_url",
+                "true_label",
+                "pred_label",
+                "phishing_score",
+                "registered_domain",
+                "triggered_signals",
+            ],
+        )
+        writer.writeheader()
+        writer.writerows(selected)
+
+    return {
+        "total_false_positives": len(fps),
+        "total_false_negatives": len(fns),
+        "exported_rows": len(selected),
+        "csv_path": str(out_csv),
+    }
+
+
+def _run_stress_suite(deployed_models: dict) -> dict:
+    """Evaluate adversarial and benign edge cases (separate qualitative stress test)."""
+    urls = [c[0] for c in STRESS_SUITE_CASES]
+    y_true = [c[1] for c in STRESS_SUITE_CASES]
+    X_stress = np.array([[extract_features(u)[name] for name in FEATURE_NAMES] for u in urls], dtype=float)
+
+    eval_keys = ("decision_tree", "random_forest", "char_ngram_lr", "hybrid_vn_char_lr")
+    model_pass_counts = {k: 0 for k in eval_keys}
+    case_records = []
+
+    preds_map = {}
+    for k in eval_keys:
+        clf = deployed_models[k]
+        if k in ("char_ngram_lr", "hybrid_vn_char_lr"):
+            preds_map[k] = clf.predict(urls)
+        else:
+            preds_map[k] = clf.predict(X_stress)
+
+    for idx, (u, expected, desc) in enumerate(STRESS_SUITE_CASES):
+        row_res = {
+            "defanged_url": defang_url(u),
+            "expected_label": expected,
+            "scenario": desc,
+            "predictions": {},
+        }
+        for k in eval_keys:
+            p = int(preds_map[k][idx])
+            row_res["predictions"][k] = p
+            if p == expected:
+                model_pass_counts[k] += 1
+        case_records.append(row_res)
+
+    return {
+        "note": "Bài kiểm thử chức năng trên 12 tình huống biên (6 benign dễ nhầm + 6 phishing biến thể), tách biệt với kiểm định chéo.",
+        "total_cases": len(STRESS_SUITE_CASES),
+        "model_pass_counts": model_pass_counts,
+        "cases": case_records,
+    }
+
+
+def _plot_figures(
+    y: np.ndarray,
+    cv_results: dict,
+    oof_probs: dict[str, np.ndarray],
+    ablation: dict,
+    figures_dir: Path,
+) -> list[str]:
+    figures_dir.mkdir(parents=True, exist_ok=True)
+    saved: list[str] = []
+
+    # 1. So sánh 8 mô hình (F1, PR-AUC, Balanced Accuracy)
+    display_names = {
+        "majority_baseline": "Đa số\n(Dummy)",
+        "rule_based_baseline": "Luật\ncơ bản",
+        "decision_tree": "Decision\nTree",
+        "logistic_regression": "LogReg\n(24 feats)",
+        "random_forest": "Random\nForest",
+        "hist_gradient_boosting": "HistGrad\nBoosting",
+        "char_ngram_lr": "Char\nN-gram",
+        "hybrid_vn_char_lr": "Hybrid\nVN+Char",
+    }
+    keys = list(display_names.keys())
+    labels = [display_names[k] for k in keys]
+    f1_means = [cv_results[k]["f1_phishing"]["mean"] or 0.0 for k in keys]
+    pr_means = [cv_results[k]["pr_auc"]["mean"] or 0.0 for k in keys]
+    ba_means = [cv_results[k]["balanced_accuracy"]["mean"] or 0.0 for k in keys]
+
+    x_pos = np.arange(len(keys))
+    width = 0.26
+    fig, ax = plt.subplots(figsize=(11, 5.0))
+    ax.bar(x_pos - width, f1_means, width, label="F1 (Phishing)", color="#1d4ed8")
+    ax.bar(x_pos, pr_means, width, label="PR-AUC", color="#d97706")
+    ax.bar(x_pos + width, ba_means, width, label="Balanced Accuracy", color="#15803d")
+    ax.set_xticks(x_pos)
+    ax.set_xticklabels(labels, fontsize=9)
+    ax.set_ylim(0, 1.08)
+    ax.set_ylabel("Điểm kiểm định chéo 5-fold")
+    ax.set_title("Đối chứng 8 cấu hình mô hình theo tên miền đăng ký (eTLD+1)")
+    ax.legend(loc="lower right")
+    ax.grid(axis="y", linestyle="--", alpha=0.4)
+    fig.tight_layout()
+    p1 = figures_dir / "model_comparison.png"
+    fig.savefig(p1, dpi=200)
+    plt.close(fig)
+    saved.append(str(p1))
+
+    # 2. Biểu đồ Ablation 4 tầng
+    ab_labels = ["DT\n(16 cơ bản)", "DT\n(24 +VN)", "RF\n(16 cơ bản)", "RF\n(24 +VN)", "Char\nN-gram", "Hybrid\n(24 + Char)"]
+    ab_vals = [
+        ablation["decision_tree"]["base_16"]["f1_phishing"]["mean"] or 0.0,
+        ablation["decision_tree"]["full_24"]["f1_phishing"]["mean"] or 0.0,
+        ablation["random_forest"]["base_16"]["f1_phishing"]["mean"] or 0.0,
+        ablation["random_forest"]["full_24"]["f1_phishing"]["mean"] or 0.0,
+        cv_results["char_ngram_lr"]["f1_phishing"]["mean"] or 0.0,
+        cv_results["hybrid_vn_char_lr"]["f1_phishing"]["mean"] or 0.0,
+    ]
+    colors = ["#94a3b8", "#2563eb", "#94a3b8", "#16a34a", "#f59e0b", "#7c3aed"]
+    fig, ax = plt.subplots(figsize=(8.6, 4.6))
+    bars = ax.bar(np.arange(len(ab_labels)), ab_vals, width=0.55, color=colors)
+    ax.set_xticks(np.arange(len(ab_labels)))
+    ax.set_xticklabels(ab_labels)
+    ax.set_ylim(0, 1.1)
+    ax.set_ylabel("F1 lớp Phishing (5-fold Mean)")
+    ax.set_title("Thí nghiệm Ablation: 16 cơ bản vs. 24 (+VN) vs. Char N-gram vs. Hybrid")
+    ax.grid(axis="y", linestyle="--", alpha=0.4)
+    for bar, val in zip(bars, ab_vals):
+        ax.text(bar.get_x() + bar.get_width() / 2, val + 0.02, f"{val:.3f}", ha="center", va="bottom", fontsize=9)
+    fig.tight_layout()
+    p2 = figures_dir / "ablation_vn_features.png"
+    fig.savefig(p2, dpi=200)
+    plt.close(fig)
+    saved.append(str(p2))
+
+    # 3. ROC & Precision-Recall Curves (Out-of-Fold)
+    curve_keys = [
+        ("decision_tree", "Decision Tree", "#2563eb"),
+        ("random_forest", "Random Forest", "#16a34a"),
+        ("char_ngram_lr", "Char N-gram", "#d97706"),
+        ("hybrid_vn_char_lr", "Hybrid VN+Char", "#7c3aed"),
+    ]
+    fig, (ax_roc, ax_pr) = plt.subplots(1, 2, figsize=(10.5, 4.6))
+    for k, lbl, col in curve_keys:
+        probs = oof_probs[k]
+        fpr, tpr, _ = roc_curve(y, probs)
+        prec, rec, _ = precision_recall_curve(y, probs)
+        ax_roc.plot(fpr, tpr, label=lbl, color=col, linewidth=2)
+        ax_pr.plot(rec, prec, label=lbl, color=col, linewidth=2)
+    ax_roc.axvline(0.05, color="#dc2626", linestyle="--", alpha=0.7, label="Mốc FPR = 5%")
+    ax_roc.set_xlabel("False Positive Rate (Báo nhầm)")
+    ax_roc.set_ylabel("True Positive Rate (Recall)")
+    ax_roc.set_title("Đường cong ROC (Out-of-Fold)")
+    ax_roc.legend(loc="lower right", fontsize=8.5)
+    ax_roc.grid(True, linestyle="--", alpha=0.35)
+
+    ax_pr.set_xlabel("Recall (Phishing)")
+    ax_pr.set_ylabel("Precision (Phishing)")
+    ax_pr.set_title("Đường cong Precision–Recall (Out-of-Fold)")
+    ax_pr.legend(loc="lower left", fontsize=8.5)
+    ax_pr.grid(True, linestyle="--", alpha=0.35)
+    fig.tight_layout()
+    p3 = figures_dir / "roc_pr_curves.png"
+    fig.savefig(p3, dpi=200)
+    plt.close(fig)
+    saved.append(str(p3))
+
+    # 4. Ma trận nhầm lẫn song song: Decision Tree vs Hybrid
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.4))
+    for ax, key, title in [
+        (axes[0], "decision_tree", "Decision Tree (Giải thích chính)"),
+        (axes[1], "hybrid_vn_char_lr", "Hybrid VN + Char N-gram"),
+    ]:
+        cm = np.array(cv_results[key]["oof_confusion_matrix_labels_0_then_1"])
+        ax.imshow(cm, cmap="Blues")
+        ax.set_xticks([0, 1])
+        ax.set_yticks([0, 1])
+        ax.set_xticklabels(["Dự đoán: Benign", "Dự đoán: Phish"], fontsize=9)
+        ax.set_yticklabels(["Thực tế: Benign", "Thực tế: Phish"], fontsize=9)
+        ax.set_title(title, fontsize=10.5)
+        for i in range(2):
+            for j in range(2):
+                color = "white" if cm[i, j] > cm.max() / 2 else "#0f172a"
+                ax.text(j, i, str(cm[i, j]), ha="center", va="center", color=color, fontsize=12, fontweight="bold")
+    fig.tight_layout()
+    p4 = figures_dir / "confusion_matrix_comparison.png"
+    fig.savefig(p4, dpi=200)
+    plt.close(fig)
+    saved.append(str(p4))
+
+    return saved
+
+
+def train_and_evaluate(
+    data_path: Path = DEFAULT_DATA_PATH,
+    vn_eval_path: Path | None = DEFAULT_VN_EVAL_PATH,
+    model_out: Path = DEFAULT_MODEL_PATH,
+    report_dir: Path = DEFAULT_REPORT_DIR,
+) -> dict:
+    """Run 5-fold StratifiedGroupKFold (eTLD+1) across 8 models, ablation, surrogate XAI, stress suite."""
+    rows = load_rows(data_path)
+    urls = np.array([row["url"] for row in rows], dtype=object)
+    X_full = np.array([[row["features"][name] for name in FEATURE_NAMES] for row in rows], dtype=float)
+    X_base = np.array([[row["features"][name] for name in BASE_FEATURE_NAMES] for row in rows], dtype=float)
+    y = np.array([row["label"] for row in rows], dtype=int)
+    groups = np.array([row["domain"] for row in rows])
+
+    domains_0 = len({row["domain"] for row in rows if row["label"] == 0})
+    domains_1 = len({row["domain"] for row in rows if row["label"] == 1})
+    n_splits = min(5, domains_0, domains_1)
+    if n_splits < 3:
+        raise SystemExit(
+            f"Cần ít nhất 3 tên miền đăng ký (eTLD+1) cho mỗi lớp để chia kiểm định chéo (hiện có {domains_0} benign, {domains_1} phishing)."
+        )
+
+    cv = StratifiedGroupKFold(n_splits=n_splits, shuffle=True, random_state=42)
+    folds = list(cv.split(X_full, y, groups))
+    for train_idx, test_idx in folds:
+        if len(set(y[train_idx])) < 2 or len(set(y[test_idx])) < 2:
+            raise SystemExit("Một fold kiểm định không đủ hai lớp; hãy bổ sung thêm dữ liệu có nhãn.")
+
+    # 1. Đối chứng 8 mô hình (6 tabular + Char N-gram + Hybrid VN+Char)
+    cv_results = {}
+    oof_preds = {}
+    oof_probs = {}
+
+    for name in _build_tabular_models(FEATURE_NAMES):
+        res = _evaluate_tabular_cv(X_full, y, folds, lambda n=name: _build_tabular_models(FEATURE_NAMES)[n])
+        oof_preds[name] = res.pop("_oof_pred")
+        oof_probs[name] = res.pop("_oof_prob")
+        cv_results[name] = res
+
+    res_char = _evaluate_text_cv(
+        urls, None, y, folds, lambda: CharNgramURLClassifier(), is_hybrid=False
     )
-    deployed_model.fit(x, y)
-    joblib.dump(deployed_model, MODEL_PATH)
-    REPORT_PATH.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_PATH.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
-    print(f"Đã lưu mô hình: {MODEL_PATH}")
-    print(f"Đã lưu đánh giá thực tế của lần chạy: {REPORT_PATH}")
-    print(json.dumps(report, ensure_ascii=False, indent=2))
+    oof_preds["char_ngram_lr"] = res_char.pop("_oof_pred")
+    oof_probs["char_ngram_lr"] = res_char.pop("_oof_prob")
+    cv_results["char_ngram_lr"] = res_char
+
+    res_hybrid = _evaluate_text_cv(
+        urls, X_full, y, folds, lambda: HybridURLClassifier(feature_names=FEATURE_NAMES), is_hybrid=True
+    )
+    oof_preds["hybrid_vn_char_lr"] = res_hybrid.pop("_oof_pred")
+    oof_probs["hybrid_vn_char_lr"] = res_hybrid.pop("_oof_prob")
+    cv_results["hybrid_vn_char_lr"] = res_hybrid
+
+    # 2. Thí nghiệm Ablation (16 cơ bản vs 24 có ngữ cảnh VN)
+    ablation = {}
+    for model_key in ("decision_tree", "random_forest"):
+        base_res = _evaluate_tabular_cv(
+            X_base, y, folds, lambda k=model_key: _build_tabular_models(BASE_FEATURE_NAMES)[k]
+        )
+        base_res.pop("_oof_pred", None)
+        base_res.pop("_oof_prob", None)
+        full_res = cv_results[model_key]
+        ablation[model_key] = {
+            "base_16": base_res,
+            "full_24": full_res,
+            "delta_f1_phishing": round((full_res["f1_phishing"]["mean"] or 0.0) - (base_res["f1_phishing"]["mean"] or 0.0), 4),
+            "delta_recall_phishing": round((full_res["recall_phishing"]["mean"] or 0.0) - (base_res["recall_phishing"]["mean"] or 0.0), 4),
+            "delta_precision_phishing": round((full_res["precision_phishing"]["mean"] or 0.0) - (base_res["precision_phishing"]["mean"] or 0.0), 4),
+            "delta_pr_auc": round((full_res["pr_auc"]["mean"] or 0.0) - (base_res["pr_auc"]["mean"] or 0.0), 4),
+        }
+
+    # 3. Chưng cất Cây quyết định giải thích từ Hybrid (Surrogate Distillation)
+    surrogate_report = _evaluate_surrogate_distillation(urls, X_full, y, folds)
+
+    # 4. Xuất Error Analysis (Decision Tree & Hybrid)
+    report_dir.mkdir(parents=True, exist_ok=True)
+    error_summary = _export_error_analysis(
+        rows, oof_preds["decision_tree"], oof_probs["decision_tree"], report_dir / "error_analysis.csv"
+    )
+
+    # 5. Vẽ 4 biểu đồ học thuật
+    figure_paths = _plot_figures(y, cv_results, oof_probs, ablation, report_dir / "figures")
+
+    # 6. Huấn luyện toàn bộ mô hình triển khai trên full train
+    deployed_models = {}
+    for name, clf in _build_tabular_models(FEATURE_NAMES).items():
+        clf.fit(X_full, y)
+        deployed_models[name] = clf
+
+    char_clf = CharNgramURLClassifier()
+    char_clf.fit(urls.tolist(), y)
+    deployed_models["char_ngram_lr"] = char_clf
+
+    hybrid_clf = HybridURLClassifier(feature_names=FEATURE_NAMES)
+    hybrid_clf.fit(urls.tolist(), y, X_num=X_full)
+    deployed_models["hybrid_vn_char_lr"] = hybrid_clf
+
+    surrogate_deployed = DecisionTreeClassifier(
+        max_depth=5, min_samples_leaf=5, class_weight="balanced", random_state=42
+    )
+    surrogate_deployed.fit(X_full, hybrid_clf.predict(urls.tolist(), X_num=X_full))
+
+    # Xuất luật cây quyết định và độ quan trọng đặc trưng
+    dt_rules_path = report_dir / "decision_tree_rules.txt"
+    dt_rules_path.write_text(
+        export_text(deployed_models["decision_tree"], feature_names=FEATURE_NAMES),
+        encoding="utf-8",
+    )
+
+    def _top_importances(clf) -> list[dict[str, object]]:
+        pairs = sorted(zip(FEATURE_NAMES, clf.feature_importances_), key=lambda kv: -kv[1])
+        return [{"feature": k, "importance": round(float(v), 4)} for k, v in pairs[:10]]
+
+    # 7. Đánh giá độc lập trên vn_eval (nếu có)
+    vn_eval_report = None
+    if vn_eval_path is not None and vn_eval_path.exists():
+        vn_rows = load_rows(vn_eval_path, min_rows=4, min_domains=2, min_per_class=2)
+        train_domains = set(groups)
+        filtered_vn = [r for r in vn_rows if r["domain"] not in train_domains]
+        if filtered_vn and len({r["label"] for r in filtered_vn}) == 2:
+            urls_vn = [r["url"] for r in filtered_vn]
+            X_vn = np.array([[r["features"][name] for name in FEATURE_NAMES] for r in filtered_vn], dtype=float)
+            y_vn = np.array([r["label"] for r in filtered_vn], dtype=int)
+            vn_models = {}
+            for name, clf in deployed_models.items():
+                if name == "char_ngram_lr":
+                    proba_vn = clf.predict_proba(urls_vn)
+                elif name == "hybrid_vn_char_lr":
+                    proba_vn = clf.predict_proba(urls_vn, X_num=X_vn)
+                else:
+                    proba_vn = clf.predict_proba(X_vn) if hasattr(clf, "predict_proba") else None
+                if proba_vn is not None:
+                    cls_vn = list(clf.classes_)
+                    prob1_vn = proba_vn[:, cls_vn.index(1)] if 1 in cls_vn else np.zeros(len(y_vn))
+                    pred_vn = (prob1_vn >= 0.5).astype(int)
+                else:
+                    pred_vn = clf.predict(X_vn)
+                    prob1_vn = pred_vn.astype(float)
+                scores_vn = _safe_scores(y_vn, pred_vn, prob1_vn)
+                scores_vn["confusion_matrix_labels_0_then_1"] = confusion_matrix(
+                    y_vn, pred_vn, labels=[0, 1]
+                ).tolist()
+                vn_models[name] = scores_vn
+            vn_eval_report = {
+                "total_rows_loaded": len(vn_rows),
+                "rows_after_domain_dedup": len(filtered_vn),
+                "unique_domains": len({r["domain"] for r in filtered_vn}),
+                "models": vn_models,
+            }
+        else:
+            vn_eval_report = {
+                "skipped_reason": "Không đủ cả hai lớp sau khi lọc bỏ tên miền trùng với tập huấn luyện.",
+                "total_rows_loaded": len(vn_rows),
+                "rows_after_domain_dedup": len(filtered_vn),
+            }
+
+    # 8. Stress suite trên các ca biên tiếng Việt & báo chí
+    stress_report = _run_stress_suite(deployed_models)
+
+    dataset_summary = {
+        "unique_urls": len(rows),
+        "unique_registered_domains": len(set(groups)),
+        "benign_urls": int(np.sum(y == 0)),
+        "phishing_urls": int(np.sum(y == 1)),
+        "n_splits": n_splits,
+    }
+
+    report = {
+        "note": "Kết quả tự sinh từ lần chạy thực nghiệm thật (v2.0); không có số liệu được điền sẵn.",
+        "trained_at": datetime.now(timezone.utc).isoformat(),
+        "split": f"StratifiedGroupKFold(n_splits={n_splits}, shuffle=True, random_state=42) by offline registered_domain (eTLD+1)",
+        "feature_count_total": len(FEATURE_NAMES),
+        "feature_count_base": len(BASE_FEATURE_NAMES),
+        "feature_names": FEATURE_NAMES,
+        "dataset_summary": dataset_summary,
+        "cv_models": cv_results,
+        "ablation_vn_features": ablation,
+        "surrogate_distillation": surrogate_report,
+        "top_feature_importances": {
+            "decision_tree": _top_importances(deployed_models["decision_tree"]),
+            "random_forest": _top_importances(deployed_models["random_forest"]),
+        },
+        "decision_tree_rules_file": str(dt_rules_path),
+        "vn_eval": vn_eval_report,
+        "stress_suite": stress_report,
+        "error_analysis": error_summary,
+        "figures": figure_paths,
+    }
+
+    bundle = {
+        "version": "2.0",
+        "decision_tree": deployed_models["decision_tree"],
+        "surrogate_tree": surrogate_deployed,
+        "random_forest": deployed_models["random_forest"],
+        "hybrid_model": deployed_models["hybrid_vn_char_lr"],
+        "feature_names": FEATURE_NAMES,
+        "trained_at": report["trained_at"],
+        "dataset_summary": dataset_summary,
+        "cv_summary": {
+            "decision_tree_f1": cv_results["decision_tree"]["f1_phishing"],
+            "random_forest_f1": cv_results["random_forest"]["f1_phishing"],
+            "hybrid_f1": cv_results["hybrid_vn_char_lr"]["f1_phishing"],
+            "hybrid_pr_auc": cv_results["hybrid_vn_char_lr"]["pr_auc"],
+            "hybrid_recall_at_fpr_5pct": cv_results["hybrid_vn_char_lr"]["recall_at_fpr_5pct"],
+            "surrogate_fidelity": surrogate_report["surrogate_fidelity_to_hybrid"],
+        },
+    }
+
+    model_out.parent.mkdir(parents=True, exist_ok=True)
+    joblib.dump(bundle, model_out)
+    report_path = report_dir / "latest_evaluation.json"
+    report_path.write_text(json.dumps(report, ensure_ascii=False, indent=2), encoding="utf-8")
+    return report
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Huấn luyện và đối chứng 8 mô hình SafeLink VN v2.0.")
+    parser.add_argument("--data", type=Path, default=DEFAULT_DATA_PATH, help="Đường dẫn tệp urls.csv đã làm sạch.")
+    parser.add_argument("--vn-eval", type=Path, default=DEFAULT_VN_EVAL_PATH, help="Đường dẫn tập kiểm thử ngữ cảnh VN (tùy chọn).")
+    parser.add_argument("--model-out", type=Path, default=DEFAULT_MODEL_PATH, help="Đường dẫn lưu model.joblib.")
+    parser.add_argument("--report-dir", type=Path, default=DEFAULT_REPORT_DIR, help="Thư mục lưu báo cáo và biểu đồ.")
+    args = parser.parse_args()
+
+    report = train_and_evaluate(
+        data_path=args.data,
+        vn_eval_path=args.vn_eval,
+        model_out=args.model_out,
+        report_dir=args.report_dir,
+    )
+    print(f"Đã lưu gói mô hình v2.0: {args.model_out}")
+    print(f"Đã lưu báo cáo JSON: {args.report_dir / 'latest_evaluation.json'}")
+    print(f"Đã xuất phân tích lỗi: {report['error_analysis']['csv_path']}")
+    print(f"Độ trung thực Surrogate Tree với Hybrid: {report['surrogate_distillation']['surrogate_fidelity_to_hybrid']}")
+    for name, metrics in report["cv_models"].items():
+        f1 = metrics["f1_phishing"]
+        pr = metrics["pr_auc"]
+        print(f"- {name}: F1={f1['mean']}±{f1['std']} | PR-AUC={pr['mean']}±{pr['std']} | R@5%FPR={metrics['recall_at_fpr_5pct']}")
 
 
 if __name__ == "__main__":

@@ -1,119 +1,272 @@
-"""Local SafeLink VN demo. It analyzes URL text only and never visits it."""
+"""Local SafeLink VN v2.0 demo. Analyzes URL text only and never contacts any host."""
 
+import json
 from pathlib import Path
-from urllib.parse import urlsplit
+import threading
 
-import joblib
 from flask import Flask, jsonify, render_template, request
+import joblib
 
-from feature_extraction import FEATURE_LABELS_VI, FEATURE_NAMES, extract_features
+from feature_extraction import (
+    FEATURE_LABELS_VI,
+    FEATURE_NAMES,
+    build_human_signals,
+    extract_features,
+    get_registered_domain,
+)
+import models as _custom_models  # noqa: F401  # Ensures custom estimators resolve under joblib.load
 
 
 ROOT = Path(__file__).resolve().parent
-MODEL_PATH = ROOT / "model.joblib"
+DEFAULT_MODEL_PATH = ROOT / "model.joblib"
+DEFAULT_REPORT_PATH = ROOT / "reports" / "latest_evaluation.json"
+
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 8 * 1024
+app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
+app.config["MODEL_PATH"] = DEFAULT_MODEL_PATH
+app.config["REPORT_PATH"] = DEFAULT_REPORT_PATH
+
+_CACHE_LOCK = threading.Lock()
+_MODEL_CACHE: dict[str, object] = {"path": None, "mtime": None, "bundle": None}
 
 
-def explain_tree_path(model, feature_values):
-    """Describe the actual decision-tree path in plain Vietnamese."""
+def _load_model_bundle() -> dict | None:
+    model_path = Path(app.config["MODEL_PATH"])
+    if not model_path.exists():
+        return None
+    mtime = model_path.stat().st_mtime
+    with _CACHE_LOCK:
+        if (
+            _MODEL_CACHE["bundle"] is not None
+            and _MODEL_CACHE["path"] == str(model_path)
+            and _MODEL_CACHE["mtime"] == mtime
+        ):
+            return _MODEL_CACHE["bundle"]  # type: ignore[return-value]
+
+        loaded = joblib.load(model_path)
+        if isinstance(loaded, dict) and "decision_tree" in loaded:
+            bundle = loaded
+        else:
+            bundle = {
+                "decision_tree": loaded,
+                "random_forest": None,
+                "hybrid_model": None,
+                "feature_names": FEATURE_NAMES[: getattr(loaded, "n_features_in_", len(FEATURE_NAMES))],
+            }
+        _MODEL_CACHE["path"] = str(model_path)
+        _MODEL_CACHE["mtime"] = mtime
+        _MODEL_CACHE["bundle"] = bundle
+        return bundle
+
+
+def _humanize_branch(feature_name: str, value: float, is_le: bool, threshold: float) -> str:
+    label = FEATURE_LABELS_VI.get(feature_name, feature_name)
+    binary_features = {
+        "uses_https",
+        "host_is_ip",
+        "has_punycode",
+        "has_suspicious_word",
+        "uses_shortener",
+        "has_unusual_port",
+        "has_vn_suspicious_word",
+        "is_vn_official_tld",
+        "brand_in_host_wrong_domain",
+        "brand_in_path_with_action",
+        "fake_gov_edu_pattern",
+    }
+    if feature_name in binary_features:
+        state_text = "Không" if is_le else "Có"
+        return f"{state_text} kích hoạt '{label}' (giá trị={value:g}, ngưỡng {threshold:.2f})"
+    op = "≤" if is_le else ">"
+    relation = "không vượt quá" if is_le else "vượt quá"
+    return f"Chỉ số '{label}' {relation} ngưỡng ({value:g} {op} {threshold:.2f})"
+
+
+def explain_tree_path_vi(model, feature_values: list[float], feature_names: list[str]) -> list[str]:
+    """Describe the actual decision-tree path in readable Vietnamese plus thresholds."""
     tree = model.tree_
     node = 0
-    reasons = []
+    reasons: list[str] = []
     for _ in range(tree.max_depth + 1):
-        feature_index = tree.feature[node]
-        if feature_index < 0:
+        feature_index = int(tree.feature[node])
+        if feature_index < 0 or feature_index >= len(feature_names):
             break
-        feature_name = FEATURE_NAMES[feature_index]
+        feature_name = feature_names[feature_index]
         threshold = float(tree.threshold[node])
         value = float(feature_values[feature_index])
-        operator = "≤" if value <= threshold else ">"
-        label = FEATURE_LABELS_VI.get(feature_name, feature_name)
-        reasons.append(f"{label}: {value:g} {operator} ngưỡng {threshold:.2f}")
-        node = tree.children_left[node] if value <= threshold else tree.children_right[node]
-    return reasons[:5]
+        is_le = value <= threshold
+        reasons.append(_humanize_branch(feature_name, value, is_le, threshold))
+        node = int(tree.children_left[node] if is_le else tree.children_right[node])
+    return reasons
 
 
-def parse_url_parts(url):
-    """Return text-only URL components without making any network requests."""
-    cleaned = url.strip()
-    parsed = urlsplit(cleaned)
-    host = (parsed.hostname or "").lower().rstrip(".")
-    port = parsed.port
+def _predict_pos_prob(clf, X_input) -> float:
+    probabilities = clf.predict_proba(X_input)[0]
+    classes = list(clf.classes_)
+    return float(probabilities[classes.index(1)]) if 1 in classes else 0.0
+
+
+def analyze_single_url(url: str, bundle: dict) -> dict:
+    """Analyze a single URL string offline using Decision Tree, Random Forest, and Hybrid models."""
+    features = extract_features(url)
+    reg_domain = get_registered_domain(url)
+    model_features = bundle.get("feature_names") or FEATURE_NAMES
+    vector = [features[name] for name in model_features]
+    clean_url = url.strip()
+
+    dt_model = bundle["decision_tree"]
+    rf_model = bundle.get("random_forest")
+    hybrid_model = bundle.get("hybrid_model")
+
+    phishing_score = _predict_pos_prob(dt_model, [vector])
+    ensemble_score = _predict_pos_prob(rf_model, [vector]) if rf_model is not None else None
+    if hybrid_model is not None:
+        hybrid_probs = hybrid_model.predict_proba([clean_url], X_num=[vector])[0]
+        h_classes = list(hybrid_model.classes_)
+        hybrid_score = float(hybrid_probs[h_classes.index(1)]) if 1 in h_classes else 0.0
+        suspicious_ngrams = hybrid_model.explain_suspicious_ngrams(clean_url, top_k=5)
+    else:
+        hybrid_score = None
+        suspicious_ngrams = []
+
+    primary_score = (
+        hybrid_score
+        if hybrid_score is not None
+        else (ensemble_score if ensemble_score is not None else phishing_score)
+    )
+    dt_pred = int(phishing_score >= 0.5)
+    primary_pred = int(primary_score >= 0.5)
+    model_agreement = dt_pred == primary_pred
+    peak_score = max(phishing_score, primary_score)
+
+    if not model_agreement:
+        risk_level = "medium"
+        risk_label = "Cần kiểm tra thêm — Cây quyết định và Mô hình lai đánh giá chưa đồng thuận"
+    elif dt_pred == 1 and peak_score >= 0.65:
+        risk_level = "high"
+        risk_label = "Nguy cơ cao — Các mô hình đều xếp vào nhóm cần cảnh giác (phishing)"
+    elif dt_pred == 0 and peak_score < 0.35:
+        risk_level = "low"
+        risk_label = "Nguy cơ thấp theo cấu trúc chuỗi — Không thay thế xác minh thực tế"
+    else:
+        risk_level = "medium"
+        risk_label = "Cần kiểm tra thêm — Có một số dấu hiệu trung tính/nghi ngờ"
+
     return {
-        "normalized_url": cleaned,
-        "scheme": parsed.scheme.lower(),
-        "hostname": host,
-        "port": str(port) if port is not None else f"Mặc định ({parsed.scheme.lower()})",
-        "path": parsed.path or "/",
-        "query": parsed.query or "(không có)",
+        "url": clean_url,
+        "registered_domain": reg_domain,
+        "predicted_class": primary_pred,
+        "dt_predicted_class": dt_pred,
+        "phishing_score": round(phishing_score, 3),
+        "ensemble_score": round(ensemble_score, 3) if ensemble_score is not None else None,
+        "hybrid_score": round(hybrid_score, 3) if hybrid_score is not None else None,
+        "model_agreement": model_agreement,
+        "risk_level": risk_level,
+        "risk_label": risk_label,
+        "reasons": explain_tree_path_vi(dt_model, vector, model_features),
+        "signals": build_human_signals(features),
+        "suspicious_ngrams": suspicious_ngrams,
+        "feature_snapshot": {
+            "url_length": int(features["url_length"]),
+            "subdomain_count": int(features["subdomain_count"]),
+            "host_entropy": features["host_entropy"],
+            "brand_typosquat_similarity": features["brand_typosquat_similarity"],
+        },
+        "caution": (
+            "Chỉ phân tích chuỗi URL ngoại tuyến. Hệ thống không truy cập trang web. "
+            "Kết quả thấp không chứng minh trang an toàn; luôn kiểm tra tên miền qua kênh chính thức."
+        ),
     }
 
 
 @app.get("/")
 def home():
-    return render_template("index.html", model_ready=MODEL_PATH.exists())
+    return render_template("index.html")
 
 
 @app.post("/analyze")
 def analyze():
     payload = request.get_json(silent=True) or {}
     url = payload.get("url", "")
+    bundle = _load_model_bundle()
+    if bundle is None:
+        return (
+            jsonify({
+                "error": "Mô hình chưa được huấn luyện. Hãy chuẩn bị dữ liệu có nguồn và chạy train_model.py."
+            }),
+            503,
+        )
     try:
-        features = extract_features(url)
+        result = analyze_single_url(url, bundle)
     except ValueError as exc:
         return jsonify({"error": str(exc)}), 400
+    return jsonify(result)
 
-    signals = [
-        FEATURE_LABELS_VI[name]
-        for name in ("host_is_ip", "has_punycode", "has_suspicious_word", "uses_shortener", "has_unusual_port")
-        if features[name]
-    ]
-    extracted_features = [
-        {
-            "name": name,
-            "label": FEATURE_LABELS_VI[name],
-            "value": features[name],
-        }
-        for name in FEATURE_NAMES
-    ]
-    parsed_parts = parse_url_parts(url)
-    caution = (
-        "Chỉ phân tích chuỗi URL. Không truy cập website. "
-        "Kết quả thấp không chứng minh an toàn; hãy kiểm tra tên miền qua kênh chính thức."
-    )
 
-    if not MODEL_PATH.exists():
+@app.post("/analyze-batch")
+def analyze_batch():
+    payload = request.get_json(silent=True) or {}
+    raw_urls = payload.get("urls")
+    if not isinstance(raw_urls, list):
+        return jsonify({"error": "Trường 'urls' phải là một danh sách."}), 400
+    cleaned = [str(item).strip() for item in raw_urls if str(item).strip()]
+    if not cleaned:
+        return jsonify({"error": "Hãy nhập ít nhất một URL hợp lệ."}), 400
+    if len(cleaned) > 20:
+        return jsonify({"error": "Tối đa 20 URL cho mỗi lần phân tích hàng loạt."}), 400
+
+    bundle = _load_model_bundle()
+    if bundle is None:
+        return (
+            jsonify({
+                "error": "Mô hình chưa được huấn luyện. Hãy chuẩn bị dữ liệu có nguồn và chạy train_model.py."
+            }),
+            503,
+        )
+
+    results = []
+    counts = {"high": 0, "medium": 0, "low": 0, "error": 0}
+    for url in cleaned:
+        try:
+            item = analyze_single_url(url, bundle)
+            counts[item["risk_level"]] += 1
+            results.append(item)
+        except ValueError as exc:
+            counts["error"] += 1
+            results.append({"url": url, "error": str(exc), "risk_level": "error"})
+
+    return jsonify({"results": results, "summary": counts})
+
+
+@app.get("/model-info")
+def model_info():
+    report_path = Path(app.config["REPORT_PATH"])
+    bundle = _load_model_bundle()
+    if not report_path.exists():
         return jsonify({
-            "model_ready": False,
-            "status_message": "Mô hình chưa sẵn sàng — chưa thể đưa ra dự đoán",
-            "parsed_parts": parsed_parts,
-            "features": extracted_features,
-            "signals": signals,
-            "caution": caution,
+            "available": False,
+            "model_loaded": bundle is not None,
+            "message": "Chưa có tệp reports/latest_evaluation.json. Chạy train_model.py trên dữ liệu hợp lệ để cập nhật.",
         })
-
-    model = joblib.load(MODEL_PATH)
-    vector = [features[name] for name in FEATURE_NAMES]
-    probabilities = model.predict_proba([vector])[0]
-    classes = list(model.classes_)
-    phishing_score = float(probabilities[classes.index(1)]) if 1 in classes else 0.0
-    predicted_class = int(model.predict([vector])[0])
-    risk = (
-        "Mô hình xếp URL vào nhóm phishing"
-        if predicted_class == 1
-        else "Mô hình xếp URL vào nhóm benign trong dữ liệu"
-    )
-
+    data = json.loads(report_path.read_text(encoding="utf-8"))
+    ds = data.get("dataset_summary", {})
+    cv = data.get("cv_models", {})
+    surr = data.get("surrogate_distillation", {})
+    hyb = cv.get("hybrid_vn_char_lr", {})
     return jsonify({
-        "model_ready": True,
-        "risk": risk,
-        "phishing_score": round(phishing_score, 3),
-        "reasons": explain_tree_path(model, vector),
-        "parsed_parts": parsed_parts,
-        "features": extracted_features,
-        "signals": signals,
-        "caution": caution,
+        "available": True,
+        "model_loaded": bundle is not None,
+        "trained_at": data.get("trained_at"),
+        "split": data.get("split"),
+        "feature_count_total": data.get("feature_count_total"),
+        "unique_urls": ds.get("unique_urls"),
+        "unique_registered_domains": ds.get("unique_registered_domains"),
+        "decision_tree_f1": cv.get("decision_tree", {}).get("f1_phishing"),
+        "random_forest_f1": cv.get("random_forest", {}).get("f1_phishing"),
+        "hybrid_f1": hyb.get("f1_phishing"),
+        "hybrid_pr_auc": hyb.get("pr_auc"),
+        "hybrid_recall_at_fpr_5pct": hyb.get("recall_at_fpr_5pct"),
+        "surrogate_fidelity": surr.get("surrogate_fidelity_to_hybrid"),
     })
 
 
