@@ -1,0 +1,577 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>SafeLink VN — Phân tích an toàn chuỗi URL</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+
+  <main class="shell" id="app-root" data-model-ready="{{ 'true' if model_ready|default(false) else 'false' }}">
+    <header class="hero-card">
+      <div class="hero-top">
+        <p class="eyebrow">
+          <span class="eyebrow-pulse" aria-hidden="true"></span>
+          CÔNG CỤ GIÁO DỤC AN TOÀN ĐƯỜNG DẪN
+        </p>
+        <span
+          id="model-status-pill"
+          class="status-pill"
+          data-ready="{{ 'true' if model_ready|default(false) else 'false' }}"
+        >
+          <span class="status-dot" aria-hidden="true"></span>
+          <span id="model-status-text">
+            {{ 'Mô hình đã sẵn sàng' if model_ready|default(false) else 'Mô hình chưa sẵn sàng' }}
+          </span>
+        </span>
+      </div>
+
+      <div class="hero-main">
+        <div class="hero-brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path class="shield-fill" d="M18 3.5 30 8v9.2c0 7.7-5.1 13.7-12 15.8C11.1 30.9 6 24.9 6 17.2V8l12-4.5z"/>
+              <path d="M14.2 18.8 12.8 20.2a2.8 2.8 0 0 0 4 4l1.4-1.4"/>
+              <path d="M21.8 17.2 23.2 15.8a2.8 2.8 0 0 0-4-4l-1.4 1.4"/>
+              <path d="M15.8 20.2 20.2 15.8"/>
+            </svg>
+          </span>
+
+          <div class="hero-title-group">
+            <div class="title-row">
+              <h1>SafeLink VN</h1>
+              <span class="mode-tag">URL-ONLY · CỤC BỘ</span>
+            </div>
+            <p class="hero-desc">
+              Bảng phân tích cú pháp và đặc điểm hình thức của chuỗi URL bằng tiếng Việt ngay trên máy cục bộ. Công cụ chỉ đọc văn bản đường dẫn, không mở hay truy cập website.
+            </p>
+          </div>
+        </div>
+
+        <figure class="hero-illustration">
+          <img
+            src="{{ url_for('static', filename='images/safelink-hero.svg') }}"
+            alt="Minh họa hệ thống SafeLink VN: kính lúp phóng đại chuỗi URL, các đoạn URL tách thành nút dữ liệu kết nối tới khiên bảo vệ phát sáng trên nền mạng xanh navy và cyan"
+            width="480"
+            height="380"
+            loading="eager"
+            decoding="async"
+          >
+        </figure>
+      </div>
+
+      <div
+        id="model-notice"
+        class="model-notice"
+        data-state="{{ 'ready' if model_ready|default(false) else 'not-ready' }}"
+        role="region"
+        aria-label="Trạng thái mô hình học máy"
+      >
+        {% if model_ready|default(false) %}
+          <p>
+            <strong>Đã tải mô hình cục bộ (<code>model.joblib</code>).</strong>
+            Kết quả gồm phân tích cú pháp, 16 đặc điểm đã trích xuất và đường đi của cây quyết định trên dữ liệu đã huấn luyện.
+          </p>
+        {% else %}
+          <p>
+            <strong>Mô hình chưa sẵn sàng — chưa thể đưa ra dự đoán.</strong>
+            Thư mục hiện chưa có <code>model.joblib</code>. Bạn vẫn có thể nhập URL và nhấn <strong>Phân tích chuỗi</strong> để xem cấu trúc cú pháp và đặc điểm trích xuất; hệ thống không tạo điểm nguy cơ hay nhãn phishing/benign giả lập.
+          </p>
+        {% endif %}
+      </div>
+    </header>
+
+    <section class="panel analyzer-panel" aria-labelledby="analyzer-label">
+      <form id="analyze-form" novalidate>
+        <div class="input-header">
+          <label id="analyzer-label" for="url-input">Chuỗi URL cần kiểm tra (dạng văn bản)</label>
+          <span id="char-count" class="char-count" aria-live="off">0 / 2048</span>
+        </div>
+
+        <p id="url-help" class="field-help">
+          Nhập hoặc dán chuỗi bắt đầu bằng <code>http://</code> hoặc <code>https://</code>, không chứa khoảng trắng.
+        </p>
+
+        <textarea
+          id="url-input"
+          name="url"
+          rows="3"
+          maxlength="2048"
+          spellcheck="false"
+          autocomplete="off"
+          autocapitalize="off"
+          inputmode="url"
+          aria-describedby="url-help privacy-note"
+          placeholder="Dán chuỗi URL dạng văn bản, ví dụ định dạng: https://..."
+        ></textarea>
+
+        <div class="actions">
+          <button id="analyze-button" type="submit" class="btn btn-primary">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="11" cy="11" r="8"/>
+              <path d="m21 21-4.3-4.3"/>
+            </svg>
+            <span id="analyze-button-label">Phân tích chuỗi</span>
+          </button>
+
+          <button id="clear-button" type="button" class="btn btn-secondary">
+            <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M18 6 6 18"/>
+              <path d="m6 6 12 12"/>
+            </svg>
+            <span>Xóa nội dung</span>
+          </button>
+
+          <span class="shortcut-hint">Phím tắt: Ctrl + Enter</span>
+        </div>
+      </form>
+
+      <div id="privacy-note" class="privacy-box">
+        <svg class="notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+        </svg>
+        <p>
+          <strong>Chỉ đọc chuỗi văn bản:</strong> SafeLink VN không mở, không tải, không truy cập đường dẫn qua mạng và không lưu nội dung bạn nhập. Không đưa URL chứa mật khẩu, mã OTP hoặc token cá nhân vào ô kiểm tra.
+        </p>
+      </div>
+    </section>
+
+    <div id="message" class="message-box" role="status" aria-live="polite" hidden></div>
+
+    <section id="result" class="panel result-panel" aria-live="polite" aria-labelledby="risk" hidden>
+      <div id="result-banner" class="result-banner" data-tone="neutral">
+        <p id="result-kicker" class="result-kicker">KẾT QUẢ PHÂN TÍCH</p>
+        <h2 id="risk"></h2>
+
+        <p id="model-missing-note" class="model-missing-note" hidden>
+          Hiện chưa có <code>model.joblib</code> đã huấn luyện nên chỉ hiển thị kết quả phân tích cú pháp và các đặc điểm trích xuất từ chuỗi văn bản; không tạo điểm nguy cơ hoặc nhãn phishing/benign giả lập.
+        </p>
+
+        <div id="score-card" class="score-card" hidden>
+          <div class="score-row">
+            <span>Điểm lớp phishing của mô hình</span>
+            <strong id="score-value"></strong>
+          </div>
+          <div class="score-track" aria-hidden="true">
+            <div id="score-fill" class="score-fill"></div>
+          </div>
+          <p id="score-note" class="score-note"></p>
+        </div>
+      </div>
+
+      <div class="checked-url-box">
+        <span class="checked-url-label">Chuỗi URL đã kiểm tra (văn bản thuần, không thể bấm):</span>
+        <code id="checked-url" class="checked-url-text"></code>
+      </div>
+
+      <article id="parsed-parts-card" class="subpanel parsed-panel">
+        <div class="subpanel-head">
+          <h3>Phân tích cú pháp chuỗi URL</h3>
+          <span class="subpanel-tag">Cấu trúc văn bản</span>
+        </div>
+        <p class="subpanel-desc">Các thành phần được tách cục bộ từ chuỗi nhập vào (không gửi yêu cầu tới máy chủ đích):</p>
+        <dl id="parsed-parts" class="parsed-grid"></dl>
+      </article>
+
+      <div id="result-grid" class="result-grid">
+        <article id="reasons-panel" class="subpanel" hidden>
+          <div class="subpanel-head">
+            <h3>Đường đi của mô hình</h3>
+            <span class="subpanel-tag">Cây quyết định</span>
+          </div>
+          <p class="subpanel-desc">Các nhánh điều kiện mà mô hình đã đi qua:</p>
+          <ol id="reasons" class="reasons-list"></ol>
+        </article>
+
+        <article id="signals-panel" class="subpanel">
+          <div class="subpanel-head">
+            <h3>Dấu hiệu cấu trúc được nhận thấy</h3>
+            <span class="subpanel-tag">5 nhóm kiểm tra nhanh</span>
+          </div>
+          <p class="subpanel-desc">Các đặc điểm đáng chú ý nhận diện trực tiếp trên chuỗi URL:</p>
+          <ul id="signals" class="signals-list"></ul>
+        </article>
+      </div>
+
+      <article id="features-panel" class="subpanel features-panel">
+        <div class="subpanel-head">
+          <h3>Các đặc điểm cú pháp đã trích xuất</h3>
+          <span class="subpanel-tag">16 đặc trưng số</span>
+        </div>
+        <p class="subpanel-desc">Giá trị trích xuất trực tiếp từ chuỗi URL bởi bộ tách đặc trưng cục bộ:</p>
+        <dl id="features-grid" class="features-grid"></dl>
+      </article>
+
+      <div class="caution-box" role="note">
+        <svg class="notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+          <line x1="12" y1="9" x2="12" y2="13"/>
+          <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+        <p>
+          <strong>Lưu ý giới hạn:</strong>
+          <span id="caution"></span>
+        </p>
+      </div>
+    </section>
+
+    <section class="panel guide-panel" aria-labelledby="guide-heading">
+      <div class="guide-head">
+        <h2 id="guide-heading" class="guide-title">Phạm vi phân tích và giới hạn cần nhớ</h2>
+        <span class="subpanel-tag">Hướng dẫn đọc kết quả</span>
+      </div>
+      <div class="guide-grid">
+        <article class="guide-item">
+          <h3>Những gì hệ thống đọc được</h3>
+          <p>
+            Công cụ tách đặc trưng thuần trên chuỗi văn bản như độ dài URL, hostname, dấu chấm, dấu gạch nối, ký tự <code>@</code>, chữ số, đường dẫn, tham số truy vấn, miền con, giao thức HTTPS, địa chỉ IP, punycode (<code>xn--</code>), từ khóa thường gặp, dịch vụ rút gọn URL và cổng khác 80/443.
+          </p>
+        </article>
+        <article class="guide-item">
+          <h3>Những gì hệ thống không thấy</h3>
+          <p>
+            Vì không truy cập mạng, công cụ không kiểm tra nội dung trang web, chuyển hướng, tuổi tên miền hay chứng chỉ bảo mật. Việc có ít dấu hiệu hoặc nhãn benign <strong>không xác nhận website an toàn</strong>; hãy luôn kiểm tra tên miền qua kênh chính thức.
+          </p>
+        </article>
+      </div>
+    </section>
+
+    <footer>
+      SafeLink VN · Công cụ giáo dục phân tích đặc trưng chuỗi URL cục bộ · Không thay thế xác minh qua kênh chính thức
+    </footer>
+  </main>
+
+  <script>
+    const appRoot = document.getElementById('app-root');
+    const form = document.getElementById('analyze-form');
+    const input = document.getElementById('url-input');
+    const charCount = document.getElementById('char-count');
+    const analyzeButton = document.getElementById('analyze-button');
+    const analyzeButtonLabel = document.getElementById('analyze-button-label');
+    const clearButton = document.getElementById('clear-button');
+    const messageBox = document.getElementById('message');
+    const resultSection = document.getElementById('result');
+    const resultBanner = document.getElementById('result-banner');
+    const resultKicker = document.getElementById('result-kicker');
+    const riskEl = document.getElementById('risk');
+    const modelMissingNote = document.getElementById('model-missing-note');
+    const scoreCard = document.getElementById('score-card');
+    const scoreValueEl = document.getElementById('score-value');
+    const scoreFillEl = document.getElementById('score-fill');
+    const scoreNoteEl = document.getElementById('score-note');
+    const checkedUrlEl = document.getElementById('checked-url');
+    const parsedPartsList = document.getElementById('parsed-parts');
+    const resultGrid = document.getElementById('result-grid');
+    const reasonsPanel = document.getElementById('reasons-panel');
+    const featuresGrid = document.getElementById('features-grid');
+    const cautionEl = document.getElementById('caution');
+    const modelStatusPill = document.getElementById('model-status-pill');
+    const modelStatusText = document.getElementById('model-status-text');
+    const modelNotice = document.getElementById('model-notice');
+
+    const BOOLEAN_FEATURE_NAMES = new Set([
+      'uses_https',
+      'host_is_ip',
+      'has_punycode',
+      'has_suspicious_word',
+      'uses_shortener',
+      'has_unusual_port'
+    ]);
+
+    const LENGTH_FEATURE_NAMES = new Set([
+      'url_length',
+      'host_length',
+      'path_length',
+      'query_length'
+    ]);
+
+    const ALERT_BOOLEAN_FEATURES = new Set([
+      'host_is_ip',
+      'has_punycode',
+      'has_suspicious_word',
+      'uses_shortener',
+      'has_unusual_port'
+    ]);
+
+    function updateCharCount() {
+      charCount.textContent = `${input.value.length} / 2048`;
+    }
+
+    function setMessage(text, type) {
+      if (!text) {
+        messageBox.textContent = '';
+        messageBox.hidden = true;
+        messageBox.removeAttribute('data-type');
+        return;
+      }
+      messageBox.textContent = text;
+      messageBox.dataset.type = type || 'info';
+      messageBox.hidden = false;
+    }
+
+    function setModelReady(isReady) {
+      appRoot.dataset.modelReady = isReady ? 'true' : 'false';
+      modelStatusPill.dataset.ready = isReady ? 'true' : 'false';
+      modelStatusText.textContent = isReady ? 'Mô hình đã sẵn sàng' : 'Mô hình chưa sẵn sàng';
+      modelNotice.dataset.state = isReady ? 'ready' : 'not-ready';
+
+      const paragraph = document.createElement('p');
+      const strong = document.createElement('strong');
+
+      if (isReady) {
+        strong.textContent = 'Đã tải mô hình cục bộ (model.joblib).';
+        paragraph.appendChild(strong);
+        paragraph.appendChild(
+          document.createTextNode(' Kết quả gồm phân tích cú pháp, 16 đặc điểm đã trích xuất và đường đi của cây quyết định trên dữ liệu đã huấn luyện.')
+        );
+      } else {
+        strong.textContent = 'Mô hình chưa sẵn sàng — chưa thể đưa ra dự đoán.';
+        paragraph.appendChild(strong);
+        paragraph.appendChild(
+          document.createTextNode(' Thư mục hiện chưa có model.joblib. Bạn vẫn có thể nhập URL và nhấn Phân tích chuỗi để xem cấu trúc cú pháp và đặc điểm trích xuất; hệ thống không tạo điểm nguy cơ hay nhãn phishing/benign giả lập.')
+        );
+      }
+      modelNotice.replaceChildren(paragraph);
+    }
+
+    function fillList(id, items, emptyText, emptyClass) {
+      const list = document.getElementById(id);
+      list.replaceChildren();
+      if (!items || !items.length) {
+        const li = document.createElement('li');
+        li.textContent = emptyText;
+        if (emptyClass) li.className = emptyClass;
+        list.appendChild(li);
+        return;
+      }
+      items.forEach((text) => {
+        const li = document.createElement('li');
+        li.textContent = text;
+        list.appendChild(li);
+      });
+    }
+
+    function renderParsedParts(parts) {
+      parsedPartsList.replaceChildren();
+      const entries = [
+        ['Giao thức (scheme)', parts && parts.scheme ? parts.scheme : '—'],
+        ['Tên máy chủ (hostname)', parts && parts.hostname ? parts.hostname : '—'],
+        ['Cổng (port)', parts && parts.port ? parts.port : '—'],
+        ['Đường dẫn (path)', parts && parts.path ? parts.path : '/'],
+        ['Chuỗi truy vấn (query)', parts && parts.query ? parts.query : '(không có)']
+      ];
+
+      entries.forEach(([label, value]) => {
+        const item = document.createElement('div');
+        item.className = 'parsed-item';
+
+        const dt = document.createElement('dt');
+        dt.textContent = label;
+
+        const dd = document.createElement('dd');
+        const code = document.createElement('code');
+        code.textContent = value;
+        dd.appendChild(code);
+
+        item.appendChild(dt);
+        item.appendChild(dd);
+        parsedPartsList.appendChild(item);
+      });
+    }
+
+    function formatLabelVi(label) {
+      if (!label) return '';
+      return label.charAt(0).toUpperCase() + label.slice(1);
+    }
+
+    function renderExtractedFeatures(features) {
+      featuresGrid.replaceChildren();
+      if (!Array.isArray(features) || !features.length) return;
+
+      features.forEach((feat) => {
+        const item = document.createElement('div');
+        item.className = 'feature-item';
+
+        const dt = document.createElement('dt');
+        dt.textContent = formatLabelVi(feat.label || feat.name);
+
+        const dd = document.createElement('dd');
+        const num = Number(feat.value);
+
+        if (BOOLEAN_FEATURE_NAMES.has(feat.name)) {
+          const isTrue = num === 1;
+          const badge = document.createElement('span');
+          badge.className = 'feature-badge';
+          if (isTrue && ALERT_BOOLEAN_FEATURES.has(feat.name)) {
+            badge.dataset.variant = 'alert';
+          } else if (isTrue && feat.name === 'uses_https') {
+            badge.dataset.variant = 'info';
+          } else {
+            badge.dataset.variant = 'neutral';
+          }
+          badge.textContent = isTrue ? 'Có (1)' : 'Không (0)';
+          dd.appendChild(badge);
+        } else {
+          const valText = Number.isFinite(num)
+            ? (LENGTH_FEATURE_NAMES.has(feat.name) ? `${num} ký tự` : String(num))
+            : String(feat.value);
+          dd.textContent = valText;
+        }
+
+        item.appendChild(dt);
+        item.appendChild(dd);
+        featuresGrid.appendChild(item);
+      });
+    }
+
+    function resetResult() {
+      resultSection.hidden = true;
+      resultBanner.dataset.tone = 'neutral';
+      resultKicker.textContent = 'KẾT QUẢ PHÂN TÍCH';
+      riskEl.textContent = '';
+      modelMissingNote.hidden = true;
+      scoreCard.hidden = true;
+      scoreValueEl.textContent = '';
+      scoreFillEl.style.width = '0%';
+      scoreNoteEl.textContent = '';
+      checkedUrlEl.textContent = '';
+      parsedPartsList.replaceChildren();
+      reasonsPanel.hidden = true;
+      resultGrid.classList.remove('result-grid--single');
+      document.getElementById('reasons').replaceChildren();
+      document.getElementById('signals').replaceChildren();
+      featuresGrid.replaceChildren();
+      cautionEl.textContent = '';
+    }
+
+    async function analyzeUrl() {
+      const submittedUrl = input.value;
+      resetResult();
+      setMessage('Đang phân tích chuỗi URL trên máy cục bộ…', 'info');
+      analyzeButton.disabled = true;
+      analyzeButtonLabel.textContent = 'Đang phân tích…';
+
+      try {
+        const response = await fetch('/analyze', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ url: submittedUrl })
+        });
+
+        let data = {};
+        try {
+          data = await response.json();
+        } catch {
+          data = {};
+        }
+
+        if (response.status === 503) {
+          setModelReady(false);
+          setMessage(
+            data.error || 'Mô hình chưa sẵn sàng — chưa thể đưa ra dự đoán.',
+            'warning'
+          );
+          return;
+        }
+
+        if (!response.ok) {
+          setMessage(data.error || 'Không thể phân tích chuỗi URL này.', 'error');
+          return;
+        }
+
+        const isModelReady = Boolean(data.model_ready);
+        setModelReady(isModelReady);
+
+        checkedUrlEl.textContent =
+          (data.parsed_parts && data.parsed_parts.normalized_url) || submittedUrl.trim();
+        renderParsedParts(data.parsed_parts || {});
+        renderExtractedFeatures(data.features || []);
+
+        fillList(
+          'signals',
+          Array.isArray(data.signals) ? data.signals : [],
+          'Không thấy các dấu hiệu trong danh sách gợi ý. Điều đó không có nghĩa URL an toàn.',
+          'empty-item'
+        );
+
+        if (isModelReady) {
+          const rawScore = Number(data.phishing_score);
+          const clampedScore = Number.isFinite(rawScore) ? Math.max(0, Math.min(1, rawScore)) : 0;
+          const percentText = `${(clampedScore * 100).toFixed(1)}%`;
+          const riskText = typeof data.risk === 'string' ? data.risk : '';
+          const isPhishing = riskText.toLowerCase().includes('phishing') && !riskText.toLowerCase().includes('benign');
+
+          resultBanner.dataset.tone = isPhishing ? 'phishing' : 'benign';
+          resultKicker.textContent = 'KẾT QUẢ PHÂN TÍCH TỪ MÔ HÌNH';
+          riskEl.textContent = riskText;
+          modelMissingNote.hidden = true;
+
+          scoreCard.hidden = false;
+          scoreValueEl.textContent = percentText;
+          scoreFillEl.style.width = percentText;
+          scoreNoteEl.textContent = 'Không phải xác suất đã hiệu chuẩn; chỉ phản ánh tỷ lệ của lớp phishing tại nút lá trong mô hình đã huấn luyện.';
+
+          reasonsPanel.hidden = false;
+          resultGrid.classList.remove('result-grid--single');
+          fillList(
+            'reasons',
+            Array.isArray(data.reasons) ? data.reasons : [],
+            'Mô hình không trả về nhánh giải thích.',
+            'empty-item'
+          );
+        } else {
+          resultBanner.dataset.tone = 'not-ready';
+          resultKicker.textContent = 'PHÂN TÍCH CÚ PHÁP CHUỖI URL';
+          riskEl.textContent = data.status_message || 'Mô hình chưa sẵn sàng — chưa thể đưa ra dự đoán';
+          modelMissingNote.hidden = false;
+          scoreCard.hidden = true;
+          reasonsPanel.hidden = true;
+          resultGrid.classList.add('result-grid--single');
+        }
+
+        cautionEl.textContent = typeof data.caution === 'string'
+          ? data.caution
+          : 'Chỉ phân tích chuỗi URL. Không truy cập website.';
+
+        setMessage('', '');
+        resultSection.hidden = false;
+      } catch {
+        setMessage('Không kết nối được tới máy chủ cục bộ SafeLink VN. Hãy kiểm tra xem app.py đang chạy chưa.', 'error');
+      } finally {
+        analyzeButton.disabled = false;
+        analyzeButtonLabel.textContent = 'Phân tích chuỗi';
+      }
+    }
+
+    input.addEventListener('input', updateCharCount);
+
+    input.addEventListener('keydown', (event) => {
+      if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') {
+        event.preventDefault();
+        if (!analyzeButton.disabled) {
+          analyzeUrl();
+        }
+      }
+    });
+
+    form.addEventListener('submit', (event) => {
+      event.preventDefault();
+      analyzeUrl();
+    });
+
+    clearButton.addEventListener('click', () => {
+      input.value = '';
+      updateCharCount();
+      resetResult();
+      setMessage('', '');
+      input.focus();
+    });
+
+    updateCharCount();
+  </script>
+</body>
+</html>
