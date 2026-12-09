@@ -1,114 +1,125 @@
-# Giáo trình Kiến thức Nền tảng về AI qua Bài toán SafeLink VN
-*(Ngắn gọn, dễ hiểu cho học sinh THPT — đi từ bài toán thực tế đến nguyên lý lõi, lấy chính số liệu thật của SafeLink VN làm ví dụ)*
+# Hướng dẫn Dễ hiểu về AI qua Bài toán SafeLink VN
+*(Viết ngắn gọn, không dùng từ chuyên ngành khó hiểu — dành riêng cho học sinh THPT nắm bản chất cách một hệ thống AI học và hoạt động từ đầu đến cuối)*
 
 ---
 
-## Mở đầu — Bài toán tổng quan & Vấn đề cần giải quyết
+## Phần 1 — Bài toán tổng quan & Đóng góp của SafeLink VN
 
-### 1. Thực trạng ngoài đời
-Hằng ngày, người dùng nhận rất nhiều đường link lạ qua SMS, Zalo hoặc mã QR giả danh ngân hàng, ví điện tử và dịch vụ công (`VNeID`). Kẻ lừa đảo liên tục đổi tên miền mới, dùng link rút gọn (`bit.ly`) hoặc đánh tráo ký tự gần giống hệt (như đổi số `1` thành `i` trong `v1etcombank`, hay đổi chữ `o` thành chữ `о` tiếng Nga). Cả mắt thường lẫn danh sách chặn link cũ đều dễ bị qua mặt.
+### 1. Vấn đề thực tế cần giải quyết
+Mỗi ngày, rất nhiều học sinh và phụ huynh nhận được đường link hoặc mã QR giả danh ngân hàng, ví điện tử hay cổng dịch vụ công (`VNeID`) qua tin nhắn SMS và Zalo. Kẻ xấu liên tục đổi tên miền mới (`.xyz`, `.top`), dùng link rút gọn (`bit.ly`) hoặc đánh tráo vài ký tự giống hệt (như đổi số `1` thành chữ `i` trong `v1etcombank`, hay dùng chữ `о` tiếng Nga giống hệt chữ `o`). Cách làm cũ chỉ lưu danh sách các link từng bị tố cáo nên gặp link mới là lọt ngay.
 
-### 2. Bài toán cần giải quyết (Input → Yêu cầu → Output)
-- **Đầu vào:** Một chuỗi đường link, đoạn tin nhắn SMS hoặc ảnh mã QR **ngay trước khi người dùng bấm vào**.
-- **3 yêu cầu bắt buộc để dùng an toàn và giáo dục được con người:**
-  1. **Ngoại tuyến 100%:** Không gửi đường link ra mạng, không mở trang đích (`0` kết nối mạng).
-  2. **Nhẹ và tức thì:** Phải chạy gọn trong trình duyệt (`81,0 KB`, mất `< 1 ms`).
-  3. **Không "hộp đen":** Không chỉ phán "nguy hiểm" chung chung mà phải chỉ rõ từng chữ cái, từng dấu hiệu nào làm điểm tăng hay giảm để học sinh hiểu và tự học theo.
-- **Đầu ra:** 3 mức kết luận trung thực (**An toàn** · **Cần xem lại** · **Nguy cơ cao**) kèm hình giải phẫu tên miền và phép cộng điểm minh bạch.
+### 2. Bài toán đặt ra (`Đầu vào → Yêu cầu → Đầu ra`)
+- **Đầu vào:** Một đường link, một đoạn tin nhắn SMS hoặc ảnh chứa mã QR **ngay trước khi người dùng bấm mở**.
+- **3 yêu cầu thực tế:**
+  1. Chạy **100% trên máy của người dùng**, không gửi đường link ra mạng và không mở thử trang web đó.
+  2. Chạy thật nhẹ và nhanh ngay khi vừa dán link hoặc rê chuột lên liên kết.
+  3. **Giúp người dùng tự nâng cao cảnh giác:** Không chỉ phán "nguy hiểm" chung chung, mà chỉ ra rõ link đáng ngờ ở chỗ nào (tên miền lạ, đánh tráo ký tự hay từ khóa lừa đảo) để lần sau chính học sinh cũng tự nhận ra được bằng mắt thường.
+- **Đầu ra:** 3 mức kết luận rõ ràng (**An toàn** · **Cần xem lại** · **Nguy cơ cao**) kèm bảng giải phẫu đường link.
 
-### 3. Sơ đồ giải pháp trong 1 dòng
-`Đường link thô` → `Tách 4 mảnh + 24 dấu hiệu VN & mảnh chữ` → `Cộng điểm minh bạch` → `So 2 mốc thận trọng` → `Kết luận + Giải thích tiếng Việt`
-
----
-
-## Bản đồ 6 chặng kiến thức
-
-| Chặng | Trọng tâm dễ nhớ | Thực hành trên `/pipeline-lab` |
-| :---: | :--- | :--- |
-| **1** | Vì sao phải dùng AI thay luật cứng `if-else`? | Bước 1 |
-| **2** | Dữ liệu "sạch": Tránh bẫy "học tủ" & "lọt đề thi" | Bước 1 & Bước 2 |
-| **3** | Biến đường link thành 24 con số & mảnh ghép chữ | Bước 3 |
-| **4** | Bộ não AI cộng điểm thế nào (Zero-Blackbox)? | Bước 4 |
-| **5** | Vì sao AI cần biết "ngập ngừng" khi gặp ca khó? | Bước 5 |
-| **6** | Đo sức thật của AI chuẩn KHKT (không nhìn điểm ảo) | Bước 6 |
+### 3. Bốn đóng góp chính của đề tài SafeLink VN
+1. **Nhẹ và hoàn toàn ngoại tuyến:** Toàn bộ "bộ não" mô hình sau khi học xong chỉ nặng **`81,0 KB`**, chấm 1 đường link mất dưới **`1 mili-giây`** với **`0` kết nối mạng**.
+2. **Hiểu riêng ngữ cảnh Việt Nam:** Thiết kế thêm **8 dấu hiệu tiếng Việt** (bắt giả danh `.gov.vn`, ngân hàng Việt, ví điện tử và chữ cái Nga/Hy Lạp đồng dạng) thay vì chỉ dùng dấu hiệu chung của nước ngoài.
+3. **Minh bạch từng con số (không "hộp đen"):** Hiển thị từng dấu hiệu nào kéo điểm về *An toàn* (điểm âm) và từng dấu hiệu nào kéo điểm về *Lừa đảo* (điểm dương), cộng lại khớp đúng kết quả máy báo.
+4. **Biết "ngập ngừng" đúng lúc:** Khi gặp đường link mập mờ hoặc link rút gọn bị che đích, máy chủ động xếp vào vùng **Cần xem lại** để nhắc người dùng kiểm tra thêm, tránh đoán liều.
 
 ---
 
-## Chặng 1 — Vì sao cần AI thay luật cứng `if-else`?
+## Phần 2 — Một vòng làm thật từ A đến Z với 4 đường link mẫu
 
-- **Luật cứng (lập trình thủ công):** Nếu tự viết mấy câu lệnh kiểu *"hễ có chữ `login` hoặc thiếu `https` thì chặn"*, kẻ xấu đổi cách viết một chút là lọt, còn trang ngân hàng thật có chữ `login` lại bị báo nhầm. Trong thử nghiệm đối chứng, bộ luật viết tay (`rule_based_baseline`) chỉ đạt **`F1 = 0,2094`**.
-- **Học máy có giám sát (AI):** Đưa hàng chục nghìn link đã gắn nhãn (`0` = an toàn, `1` = lừa đảo) để máy **tự học mức nặng – nhẹ của từng dấu hiệu**. Nhờ đó, mô hình lai đề xuất (`hybrid_vn_char_lr`) đạt **`F1 = 0,9097`** (kiểm định chéo) và **`0,9329`** (trên tập Việt Nam độc lập).
-- **Giới hạn trung thực:** Vì 100% ngoại tuyến, AI chỉ đọc **bên ngoài chuỗi link**, không nhìn thấy nội dung HTML bên trong trang web. Kết luận "an toàn" chỉ mang tính hỗ trợ cảnh báo sớm.
+![Quy trình hoạt động bên trong SafeLink VN](reports/figures/huong_dan_quy_trinh_ai.png)
 
----
+```mermaid
+flowchart LR
+  A["1. Dữ liệu có sẵn đáp án (0 / 1)"] --> B["2. Đổi mỗi link thành Bảng số (Đặc trưng)"]
+  B --> C["3. Máy thử đoán → So đáp án → Chỉnh điểm (+ / −)"]
+  C --> D["Bộ trọng số 81,0 KB đã học xong"]
+  D --> E["4. Chấm link mới → An toàn / Xem lại / Nguy hiểm"]
+```
 
-## Chặng 2 — Dữ liệu sạch: Tránh bẫy "Học tủ" và "Lọt đề thi"
+Hãy theo dõi từng bước xem máy tính làm gì với **4 đường link thật** dưới đây:
 
-1. **Bẫy "Học tủ" (*Shortcut Bias*):**
-   - Trong bộ dữ liệu nổi tiếng **`PhiUSIIL` (235.000 URL)**, **100% link sạch dùng `https://` và đều là trang chủ ngắn**. AI học bộ này sẽ "học tủ" cứ thấy `https://` là an toàn — rất nguy hiểm vì hơn nửa số trang lừa đảo hiện nay cũng dùng `https://`.
-   - **Cách làm đúng:** SafeLink VN loại bỏ `PhiUSIIL`, gộp **`15.877` URL** từ 3 nguồn chuẩn (`Hannousse 2021`, `PhishVN v3.1.1`, `OpenPhish`), giữ độ chênh lệch HTTPS giữa hai lớp chỉ còn **`7,97%`**.
+### Bước 1 — Chuẩn bị dữ liệu có sẵn và gắn nhãn đáp án (`0` hay `1`)
+Để dạy được AI, trước hết nhóm thu thập sẵn **`15.877` đường link** đã được kiểm chứng và gắn sẵn đáp án (gọi là **nhãn**): **`0` = Link an toàn**, **`1` = Link lừa đảo**. Ví dụ 4 mẫu tiêu biểu:
 
-2. **Bẫy "Lọt đề thi" (*Data Leakage*):**
-   - Một trang lừa đảo thường sinh hàng chục link chỉ khác phần đuôi. Nếu chia ngẫu nhiên 80/20, cùng một tên miền xuất hiện ở cả bài học lẫn đề thi → AI "trúng tủ" điểm cao ảo.
-   - **Bằng chứng thật:** Chia ngẫu nhiên (`seed = 42`) trên `15.877` URL làm rò rỉ **`638` tên miền** (**`48,24%`** đề thi bị lộ, như `blogspot.com` có 310 link học và 87 link lọt sang thi). Khi gom gọn theo **tên miền gốc (`eTLD+1`, nhận cả `.com.vn`, `.gov.vn`, `.edu.vn`)**, số rò rỉ về đúng **`0`**. Tập thi riêng Việt Nam `vn_eval.csv` (`1.022` URL) cũng có **`0` miền trùng** với tập học.
+| STT | Đường link đưa vào học | Nhãn đáp án thật | Lý do gắn nhãn |
+| :---: | :--- | :---: | :--- |
+| 1 | `https://dichvucong.gov.vn/p/home/dvc-trang-chu.html` | **`0` (An toàn)** | Cổng dịch vụ công chính thức của Chính phủ (`.gov.vn`). |
+| 2 | `https://vnexpress.net/vietcombank-tang-lai-suat-4700000.html` | **`0` (An toàn)** | Bài báo chính thống nhắc tên ngân hàng trong nội dung bài, không phải giả mạo. |
+| 3 | `http://v1etcombank-login.xyz/xacminh` | **`1` (Lừa đảo)** | Đổi số `1` thành `i`, dùng đuôi `.xyz`, nhét chữ `xacminh` ở đuôi. |
+| 4 | `https://vietcоmbank.com.vn/login` | **`1` (Lừa đảo)** | Nhìn giống hệt Vietcombank thật nhưng chữ `о` là chữ **tiếng Nga**, không phải chữ `o` Latin. |
 
----
+### Bước 2 — Tách mảnh và chuyển mỗi đường link thành "Bảng số" (*Đặc trưng*)
+Máy tính không hiểu nghĩa của chữ như con người mà chỉ cộng – trừ được các con số. Vì vậy, chương trình đọc từng đường link, tách thành 4 phần (*Giao thức · Phần phụ · Tên miền chính · Đường dẫn*) rồi đo ra **24 con số** (gọi là **24 đặc trưng** — gồm 16 đặc trưng chung và 8 đặc trưng riêng cho tiếng Việt) cộng thêm **các mảnh ghép 3–5 chữ cái**:
 
-## Chặng 3 — Biến đường link thành con số để máy đọc
+| Đường link mẫu | Độ dài link | Đuôi `.gov.vn` hay `.edu.vn` | Chứa tên ngân hàng trên miền lạ | Mức giả tên thương hiệu VN | Từ khóa lừa đảo tiếng Việt | Dùng chữ ẩn nước ngoài | Ví dụ mảnh 3–5 chữ cái (bỏ `http/https`) |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| **1. `dichvucong.gov.vn/...`** | 51 | **1** | 0 | 0,0 | 0 | 0 | `dic`, `gov`, `.vn`, `chu` |
+| **2. `vnexpress.net/vietcombank-...`** | 60 | 0 | **0** *(tên miền chính là vnexpress.net)* | 0,44 | 0 | 0 | `vne`, `pre`, `.ne`, `tin` |
+| **3. `v1etcombank-login.xyz/xacminh`** | 36 | 0 | **1** | **1,0 (100%)** | **1** (`xacminh`) | 0 | `v1e`, `1et`, `.xy`, `xyz` |
+| **4. `vietcоmbank.com.vn/login`** | 32 | 0 | **1** *(tên thật bị sai vì dính chữ Nga)* | **1,0 (100%)** | 0 | **1** *(chữ `о` Nga)* | `vie`, `iet`, `xn-`, `.vn` |
 
-Máy tính tách link thành 4 mảnh (**Giao thức · Phần phụ · Tên miền chính · Đường dẫn**) rồi đo song song 2 thứ:
+> **Nhìn kỹ điểm hay ở Link số 2 và số 4:**
+> - Với bài báo `vnexpress.net/vietcombank-...`, chữ `vietcombank` chỉ nằm ở phần tiêu đề bài báo chứ không nằm ở tên miền giả mạo hay kèm từ khóa đánh cắp mật khẩu, nên đặc trưng *"nhét tên ngân hàng trên miền lạ"* vẫn bằng **`0`** → máy không báo nhầm báo chí.
+> - Với `vietcоmbank.com.vn/login`, máy đổi chữ `о` tiếng Nga sang dạng mã ẩn quốc tế `xn--vietcmbank-ivi.com.vn` và quy đổi về chữ `o` thường để so khớp → bật sáng cả hai cảnh báo *"mã ẩn"* và *"giả thương hiệu 100%"*.
 
-1. **24 dấu hiệu có nghĩa với con người:**
-   - *16 dấu hiệu chung:* Độ dài link, độ dài tên miền, số dấu chấm/gạch nối/chữ số, có dùng địa chỉ IP không, có ký tự `@`, có dùng link rút gọn, có mã hóa quốc tế không.
-   - *8 dấu hiệu Việt Nam:* Có đuôi `.gov.vn` / `.edu.vn`, có từ khóa lừa đảo tiếng Việt (*xác minh, VNeID, nhận thưởng...*), có nhét tên ngân hàng vào tên miền lạ, có giống tên thương hiệu Việt không, và độ lộn xộn ký tự (*Shannon Entropy* $$H = -\sum p_c \log_2 p_c$$ — chuỗi sinh máy móc như `x8k9q2` có $H$ rất cao).
-   - **Ví dụ bắt giả mạo tinh vi:** Link `https://vietcоmbank.com.vn/login` thay chữ `o` thường bằng chữ **`о` tiếng Nga (`U+043E`)**. Máy đổi sang mã quốc tế `xn--vietcmbank-ivi.com.vn`, đồng thời bảng chữ đồng dạng phát hiện giả thương hiệu `100%` và đẩy cảnh báo lên **`99,92%`**.
+### Bước 3 — Bên trong quá trình "Máy học": Mô hình làm gì với Bảng số và Nhãn?
+Sau khi có Bảng số (đầu vào) và Nhãn `0`/`1` (đáp án đúng), thuật toán học máy **Mô hình Lai** (*Hybrid Logistic Regression*) học theo **4 nhịp lặp đi lặp lại** như học sinh luyện giải đề rồi tự chấm bài:
 
-2. **Cắt mảnh ghép chữ cái (*Char N-gram TF-IDF*):**
-   - Máy cắt bỏ `http://` và `https://` để không nhìn khóa bảo mật, rồi cắt chuỗi thành các mảnh 3–5 chữ cái (từ `v1etcombank-login.xyz` ra `v1e`, `1et`, `.xy`, `xyz`...). Các mảnh đặc trưng của nhóm lừa đảo (như `xyz`, `v1e`) được chấm trọng số cao hơn hẳn cụm phổ thông.
+1. **Khởi tạo:** Ban đầu máy chưa biết dấu hiệu nào quan trọng nên gán mọi trọng số bằng **`0`**.
+2. **Đoán thử:** Máy nhân giá trị từng đặc trưng với trọng số hiện tại, cộng hết lại thành một điểm tổng, rồi quy đổi ra xác suất từ `0%` đến `100%`.
+3. **So đáp án thật & Tự sửa trọng số:**
+   - Ví dụ gặp link số 3 (`nhãn = 1`) mà máy mới đoán `40%`, máy thấy mình đoán hơi thấp → tự động **cộng tăng trọng số dương (`+`)** cho những dấu hiệu đang xuất hiện ở link này (như *"giả tên thương hiệu"*, cụm `xyz`, `v1e`).
+   - Gặp link số 1 (`nhãn = 0`) có đuôi `.gov.vn`, máy tự động **giảm trọng số về hướng âm (`−`)** cho đặc trưng *"đuôi `.gov.vn` / `.edu.vn`"*.
+4. **Lặp hàng trăm lượt trên cả `15.877` link:** Sau khi xem đi xem lại toàn bộ dữ liệu và sửa sai dần, các trọng số ổn định lại thành một **bảng điểm chuẩn nặng `81,0 KB`**.
 
----
-
-## Chặng 4 — Bên trong "bộ não" AI & Phép cộng Zero-Blackbox
-
-1. **Chọn mô hình nào?**
-   - **Cây quyết định (`0,7920`):** Hỏi từng câu theo tầng, dễ học thuộc bài cũ nếu quá sâu.
-   - **Rừng ngẫu nhiên (`0,8386`):** 150 cây cùng bỏ phiếu nên bớt học vẹt hơn.
-   - **Mô hình Lai tuyến tính (`0,9097`):** Kết hợp 24 dấu hiệu đã chuẩn hóa với 3.000 mảnh chữ bằng **1 phép cộng tuyến tính duy nhất** — vừa chính xác nhất (vượt cả `HistGradientBoosting` `0,8437`), vừa nhẹ `81,0 KB` và giải thích được từng con số.
-
-2. **Ẩn dụ "Chiếc cân hai đĩa":**
-   Từ điểm xuất phát $b$, mỗi dấu hiệu và mảnh chữ đặt quả cân vào đĩa **An toàn ($-$)** hay đĩa **Lừa đảo ($+$)** để ra tổng điểm $z$, sau đó đi qua hàm cong **Sigmoid** ép về phần trăm $0\% \to 100\%$:
-   $$z = b + \sum_{i=1}^{24} w_i \cdot \frac{x_i - \mu_i}{\sigma_i} + \sum_k c_k \cdot \text{tfidf}_k \quad \longrightarrow \quad P = \frac{1}{1 + e^{-z}}$$
-
-3. **2 ví dụ cộng số thật trên SafeLink VN:**
-   - **Link an toàn (`https://dichvucong.gov.vn/p/home/dvc-trang-chu.html`):**
-     Điểm gốc `+1,3789` + 24 dấu hiệu `-5,4415` *(riêng đuôi `.gov.vn` kéo **`-4,5601`**)* + Mảnh chữ `-1,8057` = $z = -5,8683 \implies \mathbf{0,28\%}$ (**An toàn**).
-   - **Link lừa đảo (`http://v1etcombank-login.xyz/xacminh`):**
-     Điểm gốc `+1,3789` + 24 dấu hiệu `+5,653` *(nhét tên ngân hàng vào miền lạ `+2,0893`, từ khóa nhạy cảm `+1,5223`, từ tiếng Việt `+1,3237`)* + Mảnh chữ `+1,151` = $z = +8,182 \implies \mathbf{99,97\%}$ (**Nguy cơ cao**).
-   *(Ngoài ra, một Cây thay thế đi kèm học theo dự đoán mô hình lai với độ khớp `77,3%` để viết thành câu giải thích tiếng Việt tự nhiên).*
-
----
-
-## Chặng 5 — Ra quyết định thận trọng & Trung thực với link rút gọn
-
-- **Khi nào AI nên ngập ngừng (*Split Conformal*, độ tin cậy `95%`)?**
-  Giống bác sĩ thấy phim chụp bị mờ thì đề nghị kiểm tra kỹ chứ không đoán mò, thay vì cắt đôi cứng ở `50%`, SafeLink VN đặt 2 ranh giới từ dữ liệu kiểm định chéo:
-  - **$\le 36,95\%$:** Kết luận **An toàn**.
-  - **$\ge 67,70\%$:** Kết luận **Nguy cơ cao**.
-  - **Ở giữa (`36,95% – 67,70%`):** Đưa **`10,7%`** ca mập mờ vào vùng **Cần xem lại (`Abstain`)**. Nhờ biết từ chối đoán liều, trên **`89,3%`** ca đã kết luận, độ chính xác **`F1`** tăng lên **`94,42%`** (`Precision = 94,52%`).
-- **Với link rút gọn (`https://bit.ly/3xAbCdE`):** Vì đích thật bị giấu sau tên miền trung gian, dù điểm chuỗi thô là `99,81%`, hệ thống nhận diện `26` dịch vụ rút gọn + `2` host riêng (`s.shopee.vn`, `shope.ee`) để chủ động báo **Cần kiểm tra thêm**, nhắc người dùng xem trước đích (như thêm `+` sau `bit.ly/...+`) thay vì báo nhầm link sạch của trường lớp.
+### Bước 4 — Đưa link mới vào mô hình đã học để ra kết quả
+Khi người dùng nhập một đường link hoàn toàn mới, máy không cần học lại nữa mà chỉ lấy **bảng điểm `81,0 KB`** ra cộng đúng 1 lần theo công thức **"Chiếc cân hai đĩa"**:
+- Dấu hiệu an toàn đặt quả cân sang bên **âm (`−`)**, dấu hiệu đáng ngờ đặt quả cân sang bên **dương (`+`)**.
+- **Kết quả thật trên 2 ví dụ:**
+  - Với **`https://dichvucong.gov.vn/p/home/dvc-trang-chu.html`**:
+    Điểm gốc `+1,38` + 24 dấu hiệu **`-5,44`** *(riêng đuôi `.gov.vn` kéo tới `-4,56`)* + Mảnh chữ **`-1,81`** = **`-5,87`** → đổi sang xác suất là **`0,28%`** → **An toàn**.
+  - Với **`http://v1etcombank-login.xyz/xacminh`**:
+    Điểm gốc `+1,38` + 24 dấu hiệu **`+5,65`** *(nhét tên ngân hàng `+2,09`, từ khóa nhạy cảm `+1,52`, tiếng Việt `+1,32`)* + Mảnh chữ **`+1,15`** = **`+8,18`** → đổi sang xác suất là **`99,97%`** → **Nguy cơ cao**.
 
 ---
 
-## Chặng 6 — Đo độ giỏi thật của AI chuẩn KHKT
+## Phần 3 — Bốn nguyên lý quan trọng giúp hệ thống trung thực (không "học vẹt")
 
-1. **Không nhìn mỗi `Accuracy`:** Nếu 100 link chỉ có 2 link xấu, đoán bừa "tất cả an toàn" vẫn được 98% nhưng lọt sạch kẻ gian. Do đó phải nhìn **4 chỉ số trên tập thi Việt Nam độc lập (`vn_eval.csv`)**:
-   - **Precision (`97,04%`):** Trong 100 lần báo xấu, trúng thật 97 lần (chỉ báo nhầm 14 trên 511 link sạch).
-   - **Recall (`89,82%`):** Trong 511 link lừa đảo thật, bắt được 459 link.
-   - **F1 (`93,29%`):** Điểm trung bình hài hòa, ép cả hai chỉ số trên đều phải cao.
-   - **PR-AUC (`0,9831`) & Recall@5%FPR (`82,94%`):** Nếu khống chế chỉ được báo nhầm tối đa 5%, vẫn bắt trúng `82,94%` link xấu.
+### 1. Vì sao phải chọn thuật toán Học máy thay cho viết tay `if-else`?
+- Nếu tự viết luật tay kiểu *"thấy chữ `login` hoặc không có `https` là chặn"*, kẻ lừa đảo đổi chữ khác là qua mặt ngay. Khi chạy thử bộ luật viết tay (`rule_based_baseline`) trên cùng dữ liệu, điểm **`F1` chỉ đạt `20,9%`** (`0,2094`).
+  > *Giải thích cho học sinh:* **Điểm `F1`** chạy từ `0%` đến `100%`, phản ánh độ giỏi cân bằng của AI: **điểm `F1` chỉ cao khi máy vừa chặn trúng thật nhiều link lừa đảo, vừa ít báo nhầm link sạch** (`20,9%` nghĩa là báo nhầm hoặc bỏ sót rất nặng).
+- Khi cho AI tự học từ dữ liệu, điểm `F1` tăng rõ rệt theo từng mô hình:
+  - **Cây hỏi – đáp (`Decision Tree`):** **`79,2%`** *(giống trò chơi hỏi từng câu: có dấu chấm nhiều không? có từ OTP không? — dễ hiểu nhưng dễ học thuộc lòng nếu hỏi quá sâu)*.
+  - **Nhiều cây cùng bỏ phiếu (`Random Forest`):** **`83,9%`** *(lấy 150 cây hỏi khác nhau rồi bỏ phiếu theo số đông để giảm học vẹt)*.
+  - **Mô hình Lai của SafeLink VN (`24 dấu hiệu VN + Mảnh chữ`):** **`91,0%`** trên kiểm định chéo và **`93,3%`** trên tập Việt Nam độc lập — vượt cả các mô hình phức tạp hơn vì xử lý cực tốt các cụm ký tự ngắn trong URL.
 
-2. **4 phép kiểm chứng giá trị thực chất:**
-   - **Cắt bỏ (*Ablation 16 → 24*):** Thêm 8 dấu hiệu tiếng Việt giúp tăng điểm rõ rệt trên các mô hình bảng (`+1,42%` cho Cây quyết định).
-   - **Trượt thời gian (*Temporal Drift*, học `≤ 2022` → thi link mới `≥ 2023`):** Cây quyết định tụt xuống **`49,77%`** F1, Rừng ngẫu nhiên còn **`64,82%`**, riêng mô hình lai giữ vững **`83,43%`**.
-   - **Đối kháng (`Adversarial 6/6`):** Chặn trọn 6 chiêu ngụy trang; riêng ca `dіchvucong.gov.vn/hoso` dùng chữ `'і'` Nga **chỉ có mô hình lai chặn được** (cả 3 mô hình cơ sở đều lọt). Đồng thời bỏ phạt từ `"login"` trên cổng ngân hàng HTTPS hợp lệ giúp `portal.vietcombank.com.vn/login` giảm báo nhầm từ `93,8%` xuống `73,06%`.
-   - **Tác động lên con người (*User Study A/B*):** Thử nghiệm trên học sinh THPT để đo xem giao diện giải thích *Zero-Blackbox* có giúp học sinh tự giỏi lên sau khi tắt công cụ (*Skill Retention*) và biết cẩn trọng ở vùng vàng (*Trust Calibration*) hay không.
+### 2. Tránh bẫy "Học tủ" dữ liệu và bẫy "Lọt đề thi"
+- **Bẫy "Học tủ" (*Shortcut Bias*):** Bộ dữ liệu quốc tế `PhiUSIIL` có **100% link sạch dùng `https://` và đều là trang chủ ngắn**. Nếu đưa vào, AI sẽ lười học bản chất mà cứ thấy `https://` là đoán an toàn — cực nguy hiểm vì hơn nửa link lừa đảo hiện nay cũng dùng `https://`. SafeLink VN đã loại bộ này và giữ độ chênh lệch `https://` giữa hai lớp chỉ ở mức **`8,0%`**.
+- **Bẫy "Lọt đề thi" (*Data Leakage*):** Nếu 1 trang web xấu có 50 link đuôi khác nhau mà chia ngẫu nhiên 80/20, AI vừa học link đuôi `/1` ở phần học lại gặp đúng tên miền đó với đuôi `/2` ở phần thi thử (`638` trang web và **`48,2%`** đề thi bị lộ ở bước thử nghiệm). SafeLink VN gom toàn bộ các link chung một trang web chính (`eTLD+1`, gồm cả `.com.vn`, `.gov.vn`, `.edu.vn`) về cùng một phía để giữ **tỷ lệ lộ đề bằng `0%`**.
+
+### 3. Hai ngưỡng thận trọng (*Split Conformal*) & Cách xử lý link rút gọn
+- Thay vì ép máy cắt đôi cứng ở mốc `50%` (rất dễ đoán bừa với những link ở mức `48%–52%`), hệ thống tính sẵn hai mốc ở mức tin cậy `95%`:
+  - Dưới **`36,95%`**: kết luận **An toàn**.
+  - Từ **`67,70%`** trở lên: kết luận **Nguy cơ cao**.
+  - Khoảng giữa (**`36,95% – 67,70%`**): xếp vào vùng **Cần xem lại (`Abstain`)** để nhắc người dùng kiểm tra kỹ trước khi bấm. Nhờ không đoán liều `10,7%` ca mập mờ này, độ chính xác `F1` trên `89,3%` ca còn lại tăng từ `91,0%` lên **`94,4%`**.
+- Riêng **link rút gọn** (như `https://bit.ly/3xAbCdE`), tên miền đích bị che giấu nên chuỗi ngoài của link sạch và link độc giống hệt nhau. Máy chủ động báo **Cần kiểm tra thêm** và gợi ý người dùng xem trước đích thật (như thêm dấu `+` sau `bit.ly/...+`) thay vì báo nhầm oan uổng.
+
+### 4. Đo sức thật ngoài đời như thế nào?
+Trên **tập Việt Nam độc lập (`1.022` URL mới hoàn toàn)**:
+- **Độ tin khi báo xấu (*Precision* = `97,0%`):** Cứ 100 lần AI hú còi báo nguy hiểm thì đúng thật tới 97 lần (chỉ báo nhầm `14` trên `511` link sạch).
+- **Tỷ lệ vớt hết link xấu (*Recall* = `89,8%`):** Trong `511` link lừa đảo thật, máy bắt trúng `459` link.
+- **Thử thách thời gian (*≤ 2022 học → ≥ 2023 thi trên 1.645 tên miền mới*):** Cây hỏi–đáp tụt xuống còn **`49,8%`**, Rừng ngẫu nhiên còn **`64,8%`**, trong khi Mô hình Lai vẫn giữ được **`83,4%`**.
+- **6 chiêu ngụy trang tinh vi (`6/6`):** Riêng chiêu giả cổng công bằng chữ `'і'` tiếng Nga (`https://dіchvucong.gov.vn/hoso`), cả 3 mô hình cơ sở đều bị lừa để lọt, duy nhất Mô hình Lai của SafeLink VN chặn được. Đồng thời, sau khi tinh chỉnh bỏ phạt từ `"login"` trên cổng ngân hàng HTTPS thật (`portal.vietcombank.com.vn/login`), điểm cảnh báo nhầm đã giảm từ `93,8%` xuống còn `73,1%` một cách minh bạch không dùng mẹo danh sách trắng cứng.
+
+---
+
+## Phần 4 — Tự kiểm chứng lại ngay trên Dashboard `http://127.0.0.1:5000/pipeline-lab`
+
+| Bạn muốn tận mắt xem phần nào? | Làm ngay thao tác này trên Dashboard |
+| :--- | :--- |
+| Xem dữ liệu thật & bẫy `https://` | **Bước 1:** Xem 3 thẻ đầu trang và biểu đồ so sánh độ cân bằng. |
+| Xem tác hại chia đề ngẫu nhiên 80/20 | **Bước 2:** Bấm **"Thử xáo trộn lần khác"** nhìn đường nét đứt đỏ về `0%` lọt đề. |
+| Xem máy chuyển 1 đường link thành Bảng số tức thì | **Bước 3:** Chọn mẫu **Giả chữ 'о' tiếng Nga** rồi gõ sửa trực tiếp vào ô link. |
+| Xem máy tự học từ Bảng số + Nhãn | **Bước 4:** Bấm lần lượt cả **3 nút thí nghiệm** rồi đối chiếu bảng cuối trang. |
+| Xem 2 ngưỡng thận trọng dịch chuyển | **Bước 5:** Kéo thanh sai sót (`2% ↔ 10%`) và kéo thanh điểm thử (`0% → 100%`). |
+| Xem kết quả trên link tương lai & 6 chiêu ngụy trang | **Bước 6:** Xem biểu đồ cột ngang và 6 thẻ đối kháng. |
