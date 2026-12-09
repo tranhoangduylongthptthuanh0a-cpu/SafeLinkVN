@@ -52,6 +52,11 @@ SUSPICIOUS_WORDS = re.compile(
     re.IGNORECASE,
 )
 
+HIGH_RISK_OFFICIAL_PATH_WORDS = re.compile(
+    r"(?:verify|update|confirm|password|otp|wallet|payment)",
+    re.IGNORECASE,
+)
+
 VN_SUSPICIOUS_WORDS = re.compile(
     r"(?:dangnhap|xacminh|baomat|dichvucong|vneid|thuethu|trungthuong|quatang|"
     r"vayvon|khoataikhoan|capnhat|nganhang|chuyentien|nhanthuong|mienphi|"
@@ -196,10 +201,23 @@ _ALL_OFFICIAL_DOMAINS = {
 _LEET_MAP_L = str.maketrans({"0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "@": "a"})
 _LEET_MAP_I = str.maketrans({"0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a"})
 
+_CONFUSABLE_CHARS_DICT = {
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "і": "i",
+    "у": "y", "к": "k", "т": "t", "м": "m", "ѕ": "s", "ј": "j", "ν": "v",
+    "ο": "o", "α": "a", "ε": "e", "ρ": "p", "А": "A", "Е": "E", "О": "O",
+    "Р": "P", "С": "C", "Х": "X", "І": "I", "У": "Y", "К": "K", "Т": "T",
+    "М": "M",
+}
+_CONFUSABLE_MAP = str.maketrans(_CONFUSABLE_CHARS_DICT)
+
+
+def _has_confusable_chars(text: str) -> bool:
+    return any(ch in _CONFUSABLE_CHARS_DICT for ch in (text or ""))
+
 
 def _strip_vietnamese_accents(text: str) -> str:
-    """Normalize Unicode Vietnamese text to accent-free ASCII-compatible lowercase."""
-    replaced = (text or "").replace("đ", "d").replace("Đ", "D")
+    """Normalize Unicode Vietnamese & Cyrillic/Greek confusable text to ASCII lowercase."""
+    replaced = (text or "").translate(_CONFUSABLE_MAP).replace("đ", "d").replace("Đ", "D")
     normalized = unicodedata.normalize("NFD", replaced)
     return "".join(ch for ch in normalized if unicodedata.category(ch) != "Mn")
 
@@ -458,9 +476,13 @@ def extract_features(url: str) -> dict[str, float]:
     accent_free_value = _strip_vietnamese_accents(value)
     if registered_domain in _ALL_OFFICIAL_DOMAINS:
         keyword_scan_text = _strip_vietnamese_accents(f"{subdomain} {path_query_text}")
+        if parsed.scheme.lower() == "https" and "xn--" not in ascii_host:
+            has_eng_word = int(bool(HIGH_RISK_OFFICIAL_PATH_WORDS.search(keyword_scan_text)))
+        else:
+            has_eng_word = int(bool(SUSPICIOUS_WORDS.search(keyword_scan_text)))
     else:
         keyword_scan_text = accent_free_value
-    has_eng_word = int(bool(SUSPICIOUS_WORDS.search(keyword_scan_text)))
+        has_eng_word = int(bool(SUSPICIOUS_WORDS.search(keyword_scan_text)))
     has_vn_word = int(bool(VN_SUSPICIOUS_WORDS.search(keyword_scan_text)))
     has_action_word = bool(ACTION_WORDS.search(accent_free_value))
 
@@ -655,11 +677,15 @@ def inspect_url_anatomy(url: str) -> dict[str, object]:
                 if sim > best_sim:
                     best_sim = sim
                     best_brand = brand
+        has_homoglyph = _has_confusable_chars(host)
         if best_brand:
+            prefix = "Nghi giả mạo ký tự đồng dạng (Homoglyph) thương hiệu" if has_homoglyph else "Nghi giả mạo thương hiệu"
             brand_note = (
-                f"Nghi giả mạo thương hiệu '{best_brand}' "
+                f"{prefix} '{best_brand}' "
                 f"(mức tương đồng {round(best_sim * 100)}%)"
             )
+    else:
+        has_homoglyph = _has_confusable_chars(host)
 
     if features["host_is_ip"] or features["brand_in_host_wrong_domain"] or features["fake_gov_edu_pattern"] or features["brand_typosquat_similarity"] >= 0.75:
         reg_status = "danger"
@@ -694,6 +720,7 @@ def inspect_url_anatomy(url: str) -> dict[str, object]:
         "path_query_status": pq_status,
         "ascii_host": ascii_host,
         "is_idn": ascii_host != host,
+        "has_homoglyph": has_homoglyph,
         "brand_note": brand_note,
     }
 

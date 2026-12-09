@@ -1,0 +1,637 @@
+/**
+ * SafeLink VN v2.0 — 100% Client-Side Offline URL Inference Engine
+ * Zero network calls; numerically mirrors feature_extraction.py + models.py + predict.py.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) {
+    module.exports = factory();
+  } else {
+    root.SafeLinkEngine = factory();
+  }
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+
+  const SUSPICIOUS_WORDS =
+    /(?:login|verify|update|secure|account|bank|password|signin|confirm|wallet|payment|otp)/i;
+  const HIGH_RISK_OFFICIAL_PATH_WORDS =
+    /(?:verify|update|confirm|password|otp|wallet|payment)/i;
+  const CONFUSABLE_MAP = {
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "і": "i",
+    "у": "y", "к": "k", "т": "t", "м": "m", "ѕ": "s", "ј": "j", "ν": "v",
+    "ο": "o", "α": "a", "ε": "e", "ρ": "p", "А": "A", "Е": "E", "О": "O",
+    "Р": "P", "С": "C", "Х": "X", "І": "I", "У": "Y", "К": "K", "Т": "T",
+    "М": "M",
+  };
+  const VN_SUSPICIOUS_WORDS =
+    /(?:dangnhap|xacminh|baomat|dichvucong|vneid|thuethu|trungthuong|quatang|vayvon|khoataikhoan|capnhat|nganhang|chuyentien|nhanthuong|mienphi|hotro|congdan|baohiem|phatnguoi|hoso)/i;
+  const ACTION_WORDS =
+    /(?:login|verify|update|secure|account|password|signin|confirm|wallet|payment|otp|dangnhap|xacminh|baomat|khoataikhoan|capnhat|chuyentien|nhanthuong|trungthuong|quatang|vayvon|phatnguoi)/i;
+  const FAKE_GOV_EDU_HOST_PATTERN = /(?:gov[-_.]vn|edu[-_.]vn|dichvucong|congthongtin)/i;
+  const FAKE_GOV_EDU_PATH_PATTERN = /(?:gov[-_.]vn|edu[-_.]vn)/i;
+
+  const LEET_L = { "0": "o", "1": "l", "3": "e", "4": "a", "5": "s", "@": "a" };
+  const LEET_I = { "0": "o", "1": "i", "3": "e", "4": "a", "5": "s", "@": "a" };
+
+  function translateMap(str, map) {
+    let out = "";
+    for (let i = 0; i < str.length; i++) {
+      const ch = str[i];
+      out += map[ch] !== undefined ? map[ch] : ch;
+    }
+    return out;
+  }
+
+  function stripVietnameseAccents(text) {
+    const replaced = translateMap(String(text || ""), CONFUSABLE_MAP)
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D");
+    return replaced.normalize("NFD").replace(/\p{Mn}/gu, "");
+  }
+
+  function deleetVariants(text) {
+    const base = stripVietnameseAccents(text).toLowerCase();
+    return [base, translateMap(base, LEET_L), translateMap(base, LEET_I)];
+  }
+
+  function stripSchemeForNgram(url) {
+    let cleaned = String(url || "").trim().toLowerCase();
+    if (cleaned.startsWith("https://")) cleaned = cleaned.slice(8);
+    else if (cleaned.startsWith("http://")) cleaned = cleaned.slice(7);
+    return stripVietnameseAccents(cleaned);
+  }
+
+  function isIPv4(host) {
+    const parts = host.split(".");
+    if (parts.length !== 4) return false;
+    return parts.every((p) => /^\d+$/.test(p) && Number(p) >= 0 && Number(p) <= 255);
+  }
+
+  function isIpHost(host) {
+    if (!host) return false;
+    if (isIPv4(host)) return true;
+    // Basic IPv6 bracketless literal check (after URL parser strips brackets)
+    if (host.includes(":") && /^[0-9a-fA-F:]+$/.test(host)) return true;
+    return false;
+  }
+
+  function splitRawUrlParts(url) {
+    if (typeof url !== "string") {
+      throw new Error("Hãy nhập một URL dạng văn bản.");
+    }
+    const value = url.trim();
+    if (!value || value.length > 2048) {
+      throw new Error("URL phải có từ 1 đến 2048 ký tự.");
+    }
+    if (/\s/.test(value)) {
+      throw new Error("URL không được chứa khoảng trắng.");
+    }
+    const low = value.toLowerCase();
+    if (!low.startsWith("http://") && !low.startsWith("https://")) {
+      throw new Error("Chỉ chấp nhận URL bắt đầu bằng http:// hoặc https://.");
+    }
+
+    let parsedUrl;
+    try {
+      parsedUrl = new URL(value);
+    } catch {
+      throw new Error("Cấu trúc URL hoặc cổng không hợp lệ.");
+    }
+    if (!parsedUrl.hostname) {
+      throw new Error("URL cần có hostname.");
+    }
+
+    // Match Python urllib.parse.urlsplit semantics on raw string (preserving Unicode host & exact path)
+    const schemeEnd = value.indexOf("://");
+    const scheme = value.slice(0, schemeEnd).toLowerCase();
+    const afterScheme = value.slice(schemeEnd + 3);
+    const slashIdx = afterScheme.indexOf("/");
+    const qIdx = afterScheme.indexOf("?");
+    const hIdx = afterScheme.indexOf("#");
+
+    const authorityEndCandidates = [slashIdx, qIdx, hIdx].filter((i) => i >= 0);
+    const authorityEnd = authorityEndCandidates.length ? Math.min(...authorityEndCandidates) : afterScheme.length;
+    const authority = afterScheme.slice(0, authorityEnd);
+    const rest = afterScheme.slice(authorityEnd);
+
+    // Raw path
+    const restNoHash = hIdx >= 0 ? rest.slice(0, rest.indexOf("#")) : rest;
+    const restQIdx = restNoHash.indexOf("?");
+    const rawPath = restQIdx >= 0 ? restNoHash.slice(0, restQIdx) : restNoHash;
+    const rawQuery = restQIdx >= 0 ? restNoHash.slice(restQIdx + 1) : "";
+
+    // Strip userinfo if present, extract raw hostname and explicit port
+    const atIdx = authority.lastIndexOf("@");
+    const hostPort = atIdx >= 0 ? authority.slice(atIdx + 1) : authority;
+    let rawHost = "";
+    let explicitPort = null;
+    if (hostPort.startsWith("[")) {
+      const closeBracket = hostPort.indexOf("]");
+      if (closeBracket < 0) throw new Error("Cấu trúc URL hoặc cổng không hợp lệ.");
+      rawHost = hostPort.slice(1, closeBracket);
+      const afterBracket = hostPort.slice(closeBracket + 1);
+      if (afterBracket.startsWith(":")) {
+        const pStr = afterBracket.slice(1);
+        if (pStr) explicitPort = Number(pStr);
+      }
+    } else {
+      const colonIdx = hostPort.indexOf(":");
+      if (colonIdx >= 0) {
+        rawHost = hostPort.slice(0, colonIdx);
+        const pStr = hostPort.slice(colonIdx + 1);
+        if (pStr) explicitPort = Number(pStr);
+      } else {
+        rawHost = hostPort;
+      }
+    }
+
+    const host = rawHost.toLowerCase().replace(/\.+$/, "");
+    const asciiHost = parsedUrl.hostname.toLowerCase().replace(/\.+$/, "").replace(/^\[|\]$/g, "");
+    if (!host) throw new Error("URL cần có hostname.");
+
+    // Python parse_qsl(query, keep_blank_values=True): splits on '&', skips empty tokens when query == ''
+    const queryParamCount = rawQuery
+      ? rawQuery.split("&").filter((seg) => seg.length > 0).length
+      : 0;
+
+    return {
+      value,
+      scheme,
+      host,
+      asciiHost,
+      explicitPort,
+      path: rawPath,
+      query: rawQuery,
+      queryParamCount,
+    };
+  }
+
+  function parseDomainParts(host, multiPartSuffixes) {
+    const cleanHost = String(host || "").toLowerCase().replace(/\.+$/, "");
+    if (!cleanHost) {
+      return { subdomain: "", domain: "", suffix: "", registeredDomain: "", hostIsIp: false };
+    }
+    if (isIpHost(cleanHost)) {
+      return { subdomain: "", domain: "", suffix: "", registeredDomain: cleanHost, hostIsIp: true };
+    }
+    const labels = cleanHost.split(".").filter(Boolean);
+    if (labels.length <= 1) {
+      return { subdomain: "", domain: cleanHost, suffix: "", registeredDomain: cleanHost, hostIsIp: false };
+    }
+
+    for (const suf of multiPartSuffixes) {
+      const sufLabels = suf.split(".");
+      if (labels.length > sufLabels.length) {
+        const tail = labels.slice(-sufLabels.length).join(".");
+        if (tail === suf) {
+          const domain = labels[labels.length - sufLabels.length - 1];
+          const subdomain = labels.slice(0, -(sufLabels.length + 1)).join(".");
+          return { subdomain, domain, suffix: suf, registeredDomain: `${domain}.${suf}`, hostIsIp: false };
+        }
+      }
+    }
+
+    const suffix = labels[labels.length - 1];
+    const domain = labels[labels.length - 2];
+    const subdomain = labels.slice(0, -2).join(".");
+    return { subdomain, domain, suffix, registeredDomain: `${domain}.${suffix}`, hostIsIp: false };
+  }
+
+  function shannonEntropy(text) {
+    if (!text) return 0.0;
+    const counts = Object.create(null);
+    for (let i = 0; i < text.length; i++) {
+      const ch = text[i];
+      counts[ch] = (counts[ch] || 0) + 1;
+    }
+    const len = text.length;
+    let ent = 0.0;
+    for (const ch in counts) {
+      const p = counts[ch] / len;
+      ent -= p * Math.log2(p);
+    }
+    return Math.round(ent * 10000) / 10000;
+  }
+
+  function levenshteinDistance(a, b) {
+    if (a === b) return 0;
+    if (a.length < b.length) {
+      const tmp = a;
+      a = b;
+      b = tmp;
+    }
+    if (!b.length) return a.length;
+    let prev = Array.from({ length: b.length + 1 }, (_, i) => i);
+    for (let i = 1; i <= a.length; i++) {
+      const curr = [i];
+      for (let j = 1; j <= b.length; j++) {
+        const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+        curr.push(Math.min(curr[j - 1] + 1, prev[j] + 1, prev[j - 1] + cost));
+      }
+      prev = curr;
+    }
+    return prev[b.length];
+  }
+
+  function normalizedSimilarity(a, b) {
+    const maxLen = Math.max(a.length, b.length);
+    if (!maxLen) return 0.0;
+    return 1.0 - levenshteinDistance(a, b) / maxLen;
+  }
+
+  function escapeRegex(s) {
+    return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  }
+
+  function brandMatchesText(brand, text) {
+    if (brand.length <= 4) {
+      const re = new RegExp(`(?<![a-z0-9])${escapeRegex(brand)}(?![a-z0-9])`);
+      return re.test(text);
+    }
+    return text.includes(brand);
+  }
+
+  function containsWrongBrand(variants, registeredDomain, brandMap) {
+    for (const brand in brandMap) {
+      if (variants.some((v) => brandMatchesText(brand, v))) {
+        if (!brandMap[brand].includes(registeredDomain)) {
+          return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  function computeBrandFeatures(params, model) {
+    const { host, pathAndQuery, domain, registeredDomain, hostIsIp, hasActionWord } = params;
+    const brandMap = model.vn_brand_official_domains;
+    const officialSet = new Set(Object.values(brandMap).flat());
+
+    const hostVariants = deleetVariants(host);
+    const pathVariants = deleetVariants(pathAndQuery);
+
+    const brandInHost = containsWrongBrand(hostVariants, registeredDomain, brandMap) ? 1 : 0;
+    const brandInPathAction =
+      hasActionWord && containsWrongBrand(pathVariants, registeredDomain, brandMap) ? 1 : 0;
+
+    if (hostIsIp || !domain || officialSet.has(registeredDomain)) {
+      return { brandInHost, brandInPathAction, brandSim: 0.0 };
+    }
+
+    const rawDomainAscii = stripVietnameseAccents(domain).toLowerCase();
+    const rawTokens = [rawDomainAscii].concat(
+      rawDomainAscii.split("-").filter((tok) => tok.length >= 4)
+    );
+    const poolVariants = {};
+    for (const tok of rawTokens) {
+      poolVariants[tok] = deleetVariants(tok);
+    }
+
+    let maxSim = 0.0;
+    for (const brand in brandMap) {
+      if (brand.length >= 5) {
+        for (const tok in poolVariants) {
+          for (const token of poolVariants[tok]) {
+            if (Math.abs(token.length - brand.length) > Math.max(3, Math.floor(brand.length / 2))) {
+              continue;
+            }
+            const sim = normalizedSimilarity(token, brand);
+            if (sim > maxSim) maxSim = sim;
+          }
+        }
+      } else if (brand.length === 4) {
+        for (const origTok in poolVariants) {
+          if (origTok.length !== 4) continue;
+          const hasDigitSub = /[0-9@]/.test(origTok);
+          const variants = poolVariants[origTok];
+          for (let i = 1; i < variants.length; i++) {
+            const token = variants[i];
+            if (token === brand || (hasDigitSub && normalizedSimilarity(token, brand) >= 0.75)) {
+              const sim = normalizedSimilarity(token, brand);
+              if (sim > maxSim) maxSim = sim;
+            }
+          }
+        }
+      }
+    }
+    return {
+      brandInHost,
+      brandInPathAction,
+      brandSim: Math.round(maxSim * 10000) / 10000,
+    };
+  }
+
+  function extractFeatures(url, model) {
+    const p = splitRawUrlParts(url);
+    const parts = parseDomainParts(p.host, model.multi_part_suffixes);
+    const officialSet = new Set(Object.values(model.vn_brand_official_domains).flat());
+    const unusualPort = p.explicitPort !== null && p.explicitPort !== 80 && p.explicitPort !== 443 ? 1 : 0;
+    const subdomainCount = parts.subdomain ? parts.subdomain.split(".").filter(Boolean).length : 0;
+    const pathQueryText = `${p.path}${p.query ? "?" + p.query : ""}`;
+
+    const accentFreeValue = stripVietnameseAccents(p.value);
+    let keywordScanText = accentFreeValue;
+    let hasEngWord = SUSPICIOUS_WORDS.test(keywordScanText) ? 1 : 0;
+    if (officialSet.has(parts.registeredDomain)) {
+      keywordScanText = stripVietnameseAccents(`${parts.subdomain} ${pathQueryText}`);
+      if (p.scheme === "https" && !p.asciiHost.includes("xn--")) {
+        hasEngWord = HIGH_RISK_OFFICIAL_PATH_WORDS.test(keywordScanText) ? 1 : 0;
+      } else {
+        hasEngWord = SUSPICIOUS_WORDS.test(keywordScanText) ? 1 : 0;
+      }
+    }
+    const hasVnWord = VN_SUSPICIOUS_WORDS.test(keywordScanText) ? 1 : 0;
+    const hasActionWord = ACTION_WORDS.test(accentFreeValue);
+
+    const { brandInHost, brandInPathAction, brandSim } = computeBrandFeatures(
+      {
+        host: p.host,
+        pathAndQuery: pathQueryText,
+        domain: parts.domain,
+        registeredDomain: parts.registeredDomain,
+        hostIsIp: parts.hostIsIp,
+        hasActionWord,
+      },
+      model
+    );
+
+    const hostAscii = stripVietnameseAccents(p.host);
+    const pathQueryAscii = stripVietnameseAccents(pathQueryText);
+    const isOfficialTld = parts.suffix === "gov.vn" || parts.suffix === "edu.vn" ? 1 : 0;
+    const fakeGovEdu =
+      !isOfficialTld &&
+      (FAKE_GOV_EDU_HOST_PATTERN.test(hostAscii) || FAKE_GOV_EDU_PATH_PATTERN.test(pathQueryAscii))
+        ? 1
+        : 0;
+
+    return {
+      registeredDomain: parts.registeredDomain,
+      cleanUrl: p.value,
+      features: {
+        url_length: p.value.length,
+        host_length: p.host.length,
+        dot_count: (p.value.match(/\./g) || []).length,
+        hyphen_count: (p.value.match(/-/g) || []).length,
+        at_sign_count: (p.value.match(/@/g) || []).length,
+        digit_count: (p.value.match(/\d/g) || []).length,
+        path_length: p.path.length,
+        query_length: p.query.length,
+        query_param_count: p.queryParamCount,
+        subdomain_count: subdomainCount,
+        uses_https: p.scheme === "https" ? 1 : 0,
+        host_is_ip: parts.hostIsIp ? 1 : 0,
+        has_punycode: p.asciiHost.includes("xn--") ? 1 : 0,
+        has_suspicious_word: hasEngWord,
+        uses_shortener:
+          model.shorteners.includes(parts.registeredDomain) ||
+          (model.shortener_hosts || []).includes(p.host)
+            ? 1
+            : 0,
+        has_unusual_port: unusualPort,
+        has_vn_suspicious_word: hasVnWord,
+        is_vn_official_tld: isOfficialTld,
+        brand_in_host_wrong_domain: brandInHost,
+        brand_in_path_with_action: brandInPathAction,
+        brand_typosquat_similarity: brandSim,
+        fake_gov_edu_pattern: fakeGovEdu,
+        host_entropy: shannonEntropy(p.host),
+        path_query_entropy: shannonEntropy(`${p.path}${p.query}`),
+      },
+    };
+  }
+
+  function evalTree(tree, vector, featureNames, labelsVi) {
+    const binarySet = new Set([
+      "uses_https",
+      "host_is_ip",
+      "has_punycode",
+      "has_suspicious_word",
+      "uses_shortener",
+      "has_unusual_port",
+      "has_vn_suspicious_word",
+      "is_vn_official_tld",
+      "brand_in_host_wrong_domain",
+      "brand_in_path_with_action",
+      "fake_gov_edu_pattern",
+    ]);
+    let node = 0;
+    const reasons = [];
+    for (let depth = 0; depth < 64; depth++) {
+      const fIdx = tree.feature[node];
+      if (fIdx < 0) break;
+      const fname = featureNames[fIdx];
+      const thr = tree.threshold[node];
+      const val = vector[fIdx];
+      const isLe = val <= thr;
+      const label = labelsVi[fname] || fname;
+      if (binarySet.has(fname)) {
+        const stateText = isLe ? "Không" : "Có";
+        reasons.push(`${stateText} kích hoạt '${label}' (giá trị=${val}, ngưỡng ${thr.toFixed(2)})`);
+      } else {
+        const op = isLe ? "≤" : ">";
+        const rel = isLe ? "không vượt quá" : "vượt quá";
+        reasons.push(`Chỉ số '${label}' ${rel} ngưỡng (${val} ${op} ${thr.toFixed(2)})`);
+      }
+      node = isLe ? tree.children_left[node] : tree.children_right[node];
+    }
+    return { prob: tree.prob_pos[node], reasons };
+  }
+
+  function buildVocabIndex(hybrid) {
+    if (!hybrid._vocabIndex) {
+      const map = new Map();
+      for (let i = 0; i < hybrid.vocab_terms.length; i++) {
+        map.set(hybrid.vocab_terms[i], i);
+      }
+      hybrid._vocabIndex = map;
+    }
+    return hybrid._vocabIndex;
+  }
+
+  function evalHybrid(cleanUrl, vector, model) {
+    const hyb = model.hybrid;
+    const vocabMap = buildVocabIndex(hyb);
+
+    // 1. Numeric standardized contribution
+    let z = hyb.intercept;
+    for (let i = 0; i < vector.length; i++) {
+      const scaled = (vector[i] - hyb.scaler_mean[i]) / (hyb.scaler_scale[i] || 1.0);
+      z += scaled * hyb.num_coef[i];
+    }
+
+    // 2. sklearn _char_wb_ngrams + sublinear TF + IDF + L2 norm
+    const textDoc = stripSchemeForNgram(cleanUrl).replace(/\s\s+/g, " ").trim();
+    const minN = hyb.ngram_range[0];
+    const maxN = hyb.ngram_range[1];
+    const tfMap = new Map();
+
+    if (textDoc) {
+      for (const word of textDoc.split(/\s+/)) {
+        const padded = " " + word + " ";
+        const wLen = padded.length;
+        for (let n = minN; n <= maxN; n++) {
+          let offset = 0;
+          const first = padded.slice(0, n);
+          const idxFirst = vocabMap.get(first);
+          if (idxFirst !== undefined) tfMap.set(idxFirst, (tfMap.get(idxFirst) || 0) + 1);
+          while (offset + n < wLen) {
+            offset += 1;
+            const gram = padded.slice(offset, offset + n);
+            const idx = vocabMap.get(gram);
+            if (idx !== undefined) tfMap.set(idx, (tfMap.get(idx) || 0) + 1);
+          }
+          if (offset === 0) break;
+        }
+      }
+    }
+
+    let normSq = 0.0;
+    const weighted = [];
+    for (const [idx, cnt] of tfMap.entries()) {
+      const w = (1.0 + Math.log(cnt)) * hyb.vocab_idf[idx];
+      normSq += w * w;
+      weighted.push([idx, w]);
+    }
+    const invNorm = normSq > 0 ? 1.0 / Math.sqrt(normSq) : 0.0;
+
+    const candidates = new Map();
+    for (const [idx, w] of weighted) {
+      const xNorm = w * invNorm;
+      const contrib = xNorm * hyb.vocab_coef[idx];
+      z += contrib;
+      if (contrib > 0) {
+        const cleaned = hyb.vocab_terms[idx].trim();
+        if (cleaned.length >= 3) {
+          if (!candidates.has(cleaned) || contrib > candidates.get(cleaned)) {
+            candidates.set(cleaned, contrib);
+          }
+        }
+      }
+    }
+
+    const prob = 1.0 / (1.0 + Math.exp(-Math.max(-50, Math.min(50, z))));
+    const topNgrams = Array.from(candidates.entries())
+      .sort((a, b) => b[1] - a[1])
+      .slice(0, 5)
+      .map(([ngram, c]) => ({ ngram, contribution: Math.round(c * 10000) / 10000 }));
+
+    return { prob, topNgrams };
+  }
+
+  function buildHumanSignals(f) {
+    const signals = [];
+    if (f.brand_in_host_wrong_domain) {
+      signals.push({ level: "high", text: "Tên miền chứa tên ngân hàng/dịch vụ Việt Nam nhưng không phải tên miền chính thức." });
+    }
+    if (f.brand_in_path_with_action) {
+      signals.push({ level: "high", text: "Đường dẫn nhắc tên thương hiệu Việt Nam kèm từ khóa đăng nhập/xác minh trên tên miền ngoài." });
+    }
+    if (f.fake_gov_edu_pattern) {
+      signals.push({ level: "high", text: "Xuất hiện mẫu gợi nhắc cơ quan nhà nước/giáo dục (gov-vn, dichvucong...) trên tên miền không phải .gov.vn/.edu.vn." });
+    }
+    if ((f.brand_typosquat_similarity || 0) >= 0.75) {
+      signals.push({
+        level: "high",
+        text: `Tên miền gốc giống tên thương hiệu lớn tại Việt Nam (mức tương đồng ${Math.round(f.brand_typosquat_similarity * 100)}%), có nguy cơ giả mạo ký tự.`,
+      });
+    }
+    if (f.host_is_ip) signals.push({ level: "high", text: "Dùng trực tiếp địa chỉ IP thay cho tên miền thông thường." });
+    if (f.has_punycode) signals.push({ level: "medium", text: "Hostname dùng mã hóa punycode (xn--) hoặc ký tự Unicode, cần kiểm tra kỹ ký tự đồng dạng." });
+    if (f.has_unusual_port) signals.push({ level: "medium", text: "URL chỉ định cổng mạng khác 80/443." });
+    if (f.uses_shortener) {
+      signals.push({
+        level: "medium",
+        text: "Dùng dịch vụ rút gọn URL nên hệ thống ngoại tuyến chưa thấy tên miền đích thực tế. Gợi ý: thêm dấu '+' sau link bit.ly/...+ hoặc xem trước đích bằng unshorten.it / checkshorturl.com rồi dán URL đích thật vào SafeLink VN.",
+      });
+    }
+    if (f.has_vn_suspicious_word) signals.push({ level: "medium", text: "Chứa từ khóa tiếng Việt thường gặp trong tin nhắn lừa đảo (xác minh, khóa tài khoản, VNeID...)." });
+    if (f.has_suspicious_word) signals.push({ level: "medium", text: "Chứa từ khóa tiếng Anh liên quan đăng nhập/tài khoản/OTP." });
+    if (f.at_sign_count > 0) signals.push({ level: "medium", text: "URL chứa ký tự @ có thể gây nhầm lẫn phần tên miền thực." });
+    if (!f.uses_https) signals.push({ level: "info", text: "URL dùng giao thức http:// không mã hóa đường truyền." });
+    if (f.is_vn_official_tld) signals.push({ level: "info", text: "Hậu tố thuộc hệ thống .gov.vn hoặc .edu.vn (vẫn cần kiểm tra chính xác tên miền gốc)." });
+    return signals;
+  }
+
+  function analyzeUrl(url, model) {
+    const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
+    const { registeredDomain, cleanUrl, features } = extractFeatures(url, model);
+    const vector = model.feature_names.map((name) => features[name]);
+
+    const dtRes = evalTree(model.decision_tree, vector, model.feature_names, model.feature_labels_vi);
+    const surrRes = evalTree(model.surrogate_tree, vector, model.feature_names, model.feature_labels_vi);
+    const hybRes = evalHybrid(cleanUrl, vector, model);
+
+    const primaryScore = hybRes.prob;
+    const dtPred = dtRes.prob >= 0.5 ? 1 : 0;
+    const primaryPred = primaryScore >= 0.5 ? 1 : 0;
+    const modelAgreement = dtPred === primaryPred;
+
+    const isShortener = Boolean(features.uses_shortener);
+    const shortenerHasCue = Boolean(
+      features.has_suspicious_word ||
+        features.has_vn_suspicious_word ||
+        features.brand_in_path_with_action ||
+        features.fake_gov_edu_pattern ||
+        (features.at_sign_count || 0) > 0
+    );
+
+    const conf = model.conformal_calibration || {};
+    const tauLow = typeof conf.tau_low === "number" ? conf.tau_low : 0.35;
+    const tauHigh = typeof conf.tau_high === "number" ? conf.tau_high : 0.65;
+    const alpha = typeof conf.alpha === "number" ? conf.alpha : 0.05;
+    const conformalZone = primaryScore >= tauHigh ? "high" : (primaryScore <= tauLow ? "low" : "abstain");
+
+    let riskLevel;
+    let riskLabel;
+    if (isShortener && !shortenerHasCue) {
+      riskLevel = "medium";
+      riskLabel = "Cần kiểm tra thêm — Link rút gọn bị che tên miền đích (chưa thể kết luận ngoại tuyến)";
+    } else if (isShortener && shortenerHasCue && primaryScore >= tauHigh) {
+      riskLevel = "high";
+      riskLabel = "Nguy cơ cao — Link rút gọn kèm từ khóa lừa đảo/mạo danh trong đường dẫn";
+    } else if (primaryScore >= tauHigh) {
+      riskLevel = "high";
+      riskLabel = "Nguy cơ cao — Vượt ngưỡng bảo chứng Conformal phía phishing";
+    } else if (primaryScore <= tauLow && dtRes.prob < 0.75) {
+      riskLevel = "low";
+      riskLabel = "Nguy cơ thấp theo cấu trúc chuỗi — Thuộc vùng an toàn Conformal";
+    } else {
+      riskLevel = "medium";
+      riskLabel = "Vùng bất định Conformal (Abstain) — Cần kiểm tra thêm trước khi bấm";
+    }
+
+    const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
+    return {
+      url: cleanUrl,
+      registered_domain: registeredDomain,
+      predicted_class: primaryPred,
+      dt_predicted_class: dtPred,
+      phishing_score: Math.round(dtRes.prob * 1000) / 1000,
+      surrogate_score: Math.round(surrRes.prob * 1000) / 1000,
+      hybrid_score: Math.round(primaryScore * 1000) / 1000,
+      model_agreement: modelAgreement,
+      risk_level: riskLevel,
+      risk_label: riskLabel,
+      conformal: {
+        alpha,
+        confidence_pct: Math.round((1.0 - alpha) * 1000) / 10,
+        tau_low: Math.round(tauLow * 10000) / 10000,
+        tau_high: Math.round(tauHigh * 10000) / 10000,
+        zone: conformalZone,
+      },
+      reasons: surrRes.reasons,
+      signals: buildHumanSignals(features),
+      suspicious_ngrams: hybRes.topNgrams,
+      feature_snapshot: {
+        url_length: features.url_length,
+        subdomain_count: features.subdomain_count,
+        host_entropy: features.host_entropy,
+        brand_typosquat_similarity: features.brand_typosquat_similarity,
+      },
+      latency_ms: Math.round((t1 - t0) * 100) / 100,
+      caution:
+        "Chỉ phân tích chuỗi URL ngoại tuyến ngay trong trình duyệt. Hệ thống không gửi yêu cầu ra mạng và không mở trang web. Kết quả thấp không chứng minh trang an toàn.",
+    };
+  }
+
+  return { extractFeatures, analyzeUrl };
+});

@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <title>SafeLink VN Extension</title>
+  <link rel="stylesheet" href="./popup.css">
+</head>
+<body>
+  <main class="ext-wrap">
+    <div class="ext-head">
+      <strong>SafeLink VN</strong>
+      <span id="ext-status" class="pill pill-info">Đang nạp…</span>
+    </div>
+    <p class="ext-sub">Kiểm tra URL 100% ngoại tuyến ngay trong trình duyệt.</p>
+    <textarea id="ext-url" rows="3" placeholder="Dán đường dẫn http:// hoặc https://"></textarea>
+    <button id="ext-check" type="button" disabled>Phân tích ngay</button>
+    <div id="ext-result" class="ext-res" hidden>
+      <div class="ext-row">
+        <span id="ext-badge" class="pill"></span>
+        <span id="ext-domain" class="ext-dom"></span>
+      </div>
+      <p id="ext-label" class="ext-lbl"></p>
+      <p id="ext-score" class="ext-sc"></p>
+      <ul id="ext-reasons" class="ext-list"></ul>
+    </div>
+  </main>
+  <script src="./safelink_engine.js"></script>
+  <script src="./popup.js"></script>
+</body>
+</html>

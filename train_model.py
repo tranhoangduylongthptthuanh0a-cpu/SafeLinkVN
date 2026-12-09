@@ -64,6 +64,15 @@ STRESS_SUITE_CASES = [
     ("https://vietcombank.xacminh-baomat.xyz/otp", 1, "Subdomain lồng tên thương hiệu"),
 ]
 
+ADVERSARIAL_SUITE_CASES = [
+    ("https://vietcоmbank.com.vn/login", 1, "Tấn công Homoglyph chữ Cyrillic 'о' giả mạo ngân hàng"),
+    ("https://dіchvucong.gov.vn/hoso", 1, "Tấn công Homoglyph chữ Cyrillic 'і' giả mạo cổng công"),
+    ("https://mоmo.vn/nhanthuong", 1, "Tấn công Homoglyph chữ Cyrillic 'о' giả mạo ví điện tử"),
+    ("http://v1etcombank-login.xyz/tin-tuc/thong-bao-tuyen-sinh-2026/xacminh", 1, "Chèn đường dẫn tin tức hợp lệ để che dấu hiệu phishing"),
+    ("https://vnexpress.net.xacminh-baomat.xyz/vietcombank", 1, "Mượn tên miền báo chí làm subdomain của miền lừa đảo"),
+    ("https://dichvucong.gov.vn@v1etcombank-login.xyz/hoso", 1, "Đánh lừa thị giác bằng ký tự @ (userinfo masking)"),
+]
+
 
 def load_rows(
     data_path: Path, min_rows: int = 20, min_domains: int = 6, min_per_class: int = 5
@@ -105,6 +114,7 @@ def load_rows(
                 "label": label,
                 "domain": reg_domain,
                 "source": source,
+                "source_date": source_date,
             })
 
     if len(rows) < min_rows:
@@ -344,12 +354,9 @@ def _export_error_analysis(rows: list[dict], oof_pred: np.ndarray, oof_prob: np.
     }
 
 
-def _run_stress_suite(deployed_models: dict) -> dict:
-    """Evaluate adversarial and benign edge cases (separate qualitative stress test)."""
-    urls = [c[0] for c in STRESS_SUITE_CASES]
-    y_true = [c[1] for c in STRESS_SUITE_CASES]
-    X_stress = np.array([[extract_features(u)[name] for name in FEATURE_NAMES] for u in urls], dtype=float)
-
+def _run_case_suite(deployed_models: dict, cases: list[tuple[str, int, str]], note: str) -> dict:
+    urls = [c[0] for c in cases]
+    X_suite = np.array([[extract_features(u)[name] for name in FEATURE_NAMES] for u in urls], dtype=float)
     eval_keys = ("decision_tree", "random_forest", "char_ngram_lr", "hybrid_vn_char_lr")
     model_pass_counts = {k: 0 for k in eval_keys}
     case_records = []
@@ -360,9 +367,9 @@ def _run_stress_suite(deployed_models: dict) -> dict:
         if k in ("char_ngram_lr", "hybrid_vn_char_lr"):
             preds_map[k] = clf.predict(urls)
         else:
-            preds_map[k] = clf.predict(X_stress)
+            preds_map[k] = clf.predict(X_suite)
 
-    for idx, (u, expected, desc) in enumerate(STRESS_SUITE_CASES):
+    for idx, (u, expected, desc) in enumerate(cases):
         row_res = {
             "defanged_url": defang_url(u),
             "expected_label": expected,
@@ -377,10 +384,154 @@ def _run_stress_suite(deployed_models: dict) -> dict:
         case_records.append(row_res)
 
     return {
-        "note": "Bài kiểm thử chức năng trên 12 tình huống biên (6 benign dễ nhầm + 6 phishing biến thể), tách biệt với kiểm định chéo.",
-        "total_cases": len(STRESS_SUITE_CASES),
+        "note": note,
+        "total_cases": len(cases),
         "model_pass_counts": model_pass_counts,
         "cases": case_records,
+    }
+
+
+def _run_stress_suite(deployed_models: dict) -> dict:
+    """Evaluate adversarial and benign edge cases (separate qualitative stress test)."""
+    return _run_case_suite(
+        deployed_models,
+        STRESS_SUITE_CASES,
+        "Bài kiểm thử chức năng trên 12 tình huống biên (6 benign dễ nhầm + 6 phishing biến thể), tách biệt với kiểm định chéo.",
+    )
+
+
+def _run_adversarial_suite(deployed_models: dict) -> dict:
+    """Evaluate resilience against Unicode Homoglyph, path-padding, and @ masking attacks."""
+    return _run_case_suite(
+        deployed_models,
+        ADVERSARIAL_SUITE_CASES,
+        "Kiểm thử bền vững đối kháng (6 ca tấn công Homoglyph Cyrillic, chèn từ khóa sạch và che bằng ký tự @).",
+    )
+
+
+def _compute_conformal_calibration(y_true: np.ndarray, probs: np.ndarray, alpha: float = 0.05) -> dict:
+    """Finite-sample class-conditional Split Conformal thresholds for selective abstention."""
+    p0 = np.sort(probs[y_true == 0])
+    p1 = np.sort(probs[y_true == 1])
+
+    q_high_idx = min(len(p0) - 1, int(np.ceil((len(p0) + 1) * (1.0 - alpha))) - 1) if len(p0) else 0
+    tau_high = float(p0[max(0, q_high_idx)]) if len(p0) else 0.65
+
+    q_low_idx = max(0, int(np.floor((len(p1) + 1) * alpha)) - 1) if len(p1) else 0
+    tau_low = float(p1[min(len(p1) - 1, q_low_idx)]) if len(p1) else 0.35
+
+    if tau_low >= tau_high:
+        tau_low = round(min(0.35, float(np.quantile(probs, 0.40))), 4)
+        tau_high = round(max(0.65, float(np.quantile(probs, 0.60))), 4)
+
+    decided_low = probs <= tau_low
+    decided_high = probs >= tau_high
+    decided_mask = decided_low | decided_high
+    coverage = float(np.mean(decided_mask))
+    abstain_rate = float(1.0 - coverage)
+
+    if np.any(decided_mask):
+        y_dec = y_true[decided_mask]
+        pred_dec = decided_high[decided_mask].astype(int)
+        sel_prec = float(precision_score(y_dec, pred_dec, pos_label=1, zero_division=0))
+        sel_rec = float(recall_score(y_dec, pred_dec, pos_label=1, zero_division=0))
+        sel_f1 = float(f1_score(y_dec, pred_dec, pos_label=1, zero_division=0))
+        cm = confusion_matrix(y_dec, pred_dec, labels=[0, 1])
+        tn, fp, fn, tp = int(cm[0, 0]), int(cm[0, 1]), int(cm[1, 0]), int(cm[1, 1])
+        sel_fpr = float(fp / (fp + tn)) if (fp + tn) > 0 else 0.0
+        sel_fnr = float(fn / (fn + tp)) if (fn + tp) > 0 else 0.0
+    else:
+        sel_prec = sel_rec = sel_f1 = sel_fpr = sel_fnr = 0.0
+
+    return {
+        "method": "Class-Conditional Split Conformal Calibration (OOF Hybrid Probabilities)",
+        "alpha": alpha,
+        "confidence_level": round(1.0 - alpha, 4),
+        "tau_low": round(tau_low, 4),
+        "tau_high": round(tau_high, 4),
+        "coverage_rate": round(coverage, 4),
+        "abstain_rate": round(abstain_rate, 4),
+        "selective_precision": round(sel_prec, 4),
+        "selective_recall": round(sel_rec, 4),
+        "selective_f1": round(sel_f1, 4),
+        "selective_fpr": round(sel_fpr, 4),
+        "selective_fnr": round(sel_fnr, 4),
+    }
+
+
+def _evaluate_temporal_drift(
+    train_rows: list[dict],
+    vn_rows: list[dict] | None,
+    cutoff_year: int = 2022,
+) -> dict | None:
+    """Evaluate temporal generalization: train on <= cutoff_year, test on unseen > cutoff_year domains."""
+    pooled = list(train_rows) + (list(vn_rows) if vn_rows else [])
+    dated_train: list[dict] = []
+    dated_future: list[dict] = []
+
+    for r in pooled:
+        date_str = str(r.get("source_date") or "").strip()
+        if len(date_str) < 4 or not date_str[:4].isdigit():
+            continue
+        yr = int(date_str[:4])
+        if yr <= cutoff_year:
+            dated_train.append(r)
+        else:
+            dated_future.append(r)
+
+    train_domains = {r["domain"] for r in dated_train}
+    dated_test = [r for r in dated_future if r["domain"] not in train_domains]
+
+    if (
+        len(dated_train) < 20
+        or len(dated_test) < 20
+        or len({r["label"] for r in dated_train}) < 2
+        or len({r["label"] for r in dated_test}) < 2
+    ):
+        return None
+
+    urls_tr = [r["url"] for r in dated_train]
+    X_tr = np.array([[r["features"][n] for n in FEATURE_NAMES] for r in dated_train], dtype=float)
+    y_tr = np.array([r["label"] for r in dated_train], dtype=int)
+
+    urls_te = [r["url"] for r in dated_test]
+    X_te = np.array([[r["features"][n] for n in FEATURE_NAMES] for r in dated_test], dtype=float)
+    y_te = np.array([r["label"] for r in dated_test], dtype=int)
+
+    tab_models = _build_tabular_models(FEATURE_NAMES)
+    candidates = {
+        "decision_tree": tab_models["decision_tree"],
+        "random_forest": tab_models["random_forest"],
+        "char_ngram_lr": CharNgramURLClassifier(),
+        "hybrid_vn_char_lr": HybridURLClassifier(feature_names=FEATURE_NAMES),
+    }
+
+    models_out = {}
+    for name, clf in candidates.items():
+        if name == "char_ngram_lr":
+            clf.fit(urls_tr, y_tr)
+            proba = clf.predict_proba(urls_te)
+        elif name == "hybrid_vn_char_lr":
+            clf.fit(urls_tr, y_tr, X_num=X_tr)
+            proba = clf.predict_proba(urls_te, X_num=X_te)
+        else:
+            clf.fit(X_tr, y_tr)
+            proba = clf.predict_proba(X_te)
+        cls_list = list(clf.classes_)
+        prob1 = proba[:, cls_list.index(1)] if 1 in cls_list else np.zeros(len(y_te))
+        pred = (prob1 >= 0.5).astype(int)
+        models_out[name] = _safe_scores(y_te, pred, prob1)
+
+    return {
+        "cutoff_year": cutoff_year,
+        "train_rows": len(dated_train),
+        "train_benign": int(np.sum(y_tr == 0)),
+        "train_phishing": int(np.sum(y_tr == 1)),
+        "test_rows": len(dated_test),
+        "test_benign": int(np.sum(y_te == 0)),
+        "test_phishing": int(np.sum(y_te == 1)),
+        "test_unique_domains": len({r["domain"] for r in dated_test}),
+        "models": models_out,
     }
 
 
@@ -630,10 +781,11 @@ def train_and_evaluate(
 
     # 7. Đánh giá độc lập trên vn_eval (nếu có)
     vn_eval_report = None
+    vn_rows_loaded: list[dict] = []
     if vn_eval_path is not None and vn_eval_path.exists():
-        vn_rows = load_rows(vn_eval_path, min_rows=4, min_domains=2, min_per_class=2)
+        vn_rows_loaded = load_rows(vn_eval_path, min_rows=4, min_domains=2, min_per_class=2)
         train_domains = set(groups)
-        filtered_vn = [r for r in vn_rows if r["domain"] not in train_domains]
+        filtered_vn = [r for r in vn_rows_loaded if r["domain"] not in train_domains]
         if filtered_vn and len({r["label"] for r in filtered_vn}) == 2:
             urls_vn = [r["url"] for r in filtered_vn]
             X_vn = np.array([[r["features"][name] for name in FEATURE_NAMES] for r in filtered_vn], dtype=float)
@@ -659,7 +811,7 @@ def train_and_evaluate(
                 ).tolist()
                 vn_models[name] = scores_vn
             vn_eval_report = {
-                "total_rows_loaded": len(vn_rows),
+                "total_rows_loaded": len(vn_rows_loaded),
                 "rows_after_domain_dedup": len(filtered_vn),
                 "unique_domains": len({r["domain"] for r in filtered_vn}),
                 "models": vn_models,
@@ -667,12 +819,15 @@ def train_and_evaluate(
         else:
             vn_eval_report = {
                 "skipped_reason": "Không đủ cả hai lớp sau khi lọc bỏ tên miền trùng với tập huấn luyện.",
-                "total_rows_loaded": len(vn_rows),
+                "total_rows_loaded": len(vn_rows_loaded),
                 "rows_after_domain_dedup": len(filtered_vn),
             }
 
-    # 8. Stress suite trên các ca biên tiếng Việt & báo chí
+    # 8. Conformal selective calibration, Temporal drift, Stress & Adversarial suites
+    conformal_report = _compute_conformal_calibration(y, oof_probs["hybrid_vn_char_lr"], alpha=0.05)
+    temporal_drift_report = _evaluate_temporal_drift(rows, vn_rows_loaded, cutoff_year=2022)
     stress_report = _run_stress_suite(deployed_models)
+    adversarial_report = _run_adversarial_suite(deployed_models)
 
     dataset_summary = {
         "unique_urls": len(rows),
@@ -683,7 +838,7 @@ def train_and_evaluate(
     }
 
     report = {
-        "note": "Kết quả tự sinh từ lần chạy thực nghiệm thật (v2.0); không có số liệu được điền sẵn.",
+        "note": "Kết quả tự sinh từ lần chạy thực nghiệm thật (v2.1); không có số liệu được điền sẵn.",
         "trained_at": datetime.now(timezone.utc).isoformat(),
         "split": f"StratifiedGroupKFold(n_splits={n_splits}, shuffle=True, random_state=42) by offline registered_domain (eTLD+1)",
         "feature_count_total": len(FEATURE_NAMES),
@@ -693,6 +848,8 @@ def train_and_evaluate(
         "cv_models": cv_results,
         "ablation_vn_features": ablation,
         "surrogate_distillation": surrogate_report,
+        "conformal_calibration": conformal_report,
+        "temporal_drift": temporal_drift_report,
         "top_feature_importances": {
             "decision_tree": _top_importances(deployed_models["decision_tree"]),
             "random_forest": _top_importances(deployed_models["random_forest"]),
@@ -700,16 +857,18 @@ def train_and_evaluate(
         "decision_tree_rules_file": str(dt_rules_path),
         "vn_eval": vn_eval_report,
         "stress_suite": stress_report,
+        "adversarial_suite": adversarial_report,
         "error_analysis": error_summary,
         "figures": figure_paths,
     }
 
     bundle = {
-        "version": "2.0",
+        "version": "2.1",
         "decision_tree": deployed_models["decision_tree"],
         "surrogate_tree": surrogate_deployed,
         "random_forest": deployed_models["random_forest"],
         "hybrid_model": deployed_models["hybrid_vn_char_lr"],
+        "conformal_calibration": conformal_report,
         "feature_names": FEATURE_NAMES,
         "trained_at": report["trained_at"],
         "dataset_summary": dataset_summary,

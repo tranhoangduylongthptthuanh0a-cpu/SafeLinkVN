@@ -1,0 +1,24 @@
+{
+  "manifest_version": 3,
+  "name": "SafeLink VN — Bảo vệ URL Ngoại tuyến (Zero-Blackbox)",
+  "version": "2.1.0",
+  "description": "Phân tích nguy cơ đường dẫn lừa đảo hoàn toàn ngoại tuyến ngay khi rê chuột hoặc dán URL (24 đặc trưng VN + Char N-gram TF-IDF).",
+  "permissions": [],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "SafeLink VN — Kiểm tra URL ngoại tuyến"
+  },
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["safelink_engine.js", "content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": ["model_weights.json"],
+      "matches": ["<all_urls>"]
+    }
+  ]
+}

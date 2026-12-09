@@ -81,10 +81,20 @@ def test_vn_news_false_positive_fixes_and_adversarial_variants():
     assert gov_feats["brand_in_path_with_action"] == 0
     assert gov_feats["fake_gov_edu_pattern"] == 0
 
-    # Official bank homepage (must NOT match 'bank' inside registered domain vietcombank.com.vn)
+    # Official HTTPS bank login must NOT trigger 'bank'/'login' keyword false positive
     vcb_home = extract_features("https://www.vietcombank.com.vn/")
     assert vcb_home["has_suspicious_word"] == 0
     assert vcb_home["brand_in_host_wrong_domain"] == 0
+
+    vcb_portal = extract_features("https://portal.vietcombank.com.vn/login")
+    assert vcb_portal["has_suspicious_word"] == 0
+    assert vcb_portal["brand_in_host_wrong_domain"] == 0
+
+    # Cyrillic homoglyph spoofing attack MUST trigger punycode, wrong brand & 100% similarity
+    cyril_phish = extract_features("https://vietcоmbank.com.vn/login")
+    assert cyril_phish["has_punycode"] == 1
+    assert cyril_phish["brand_in_host_wrong_domain"] == 1
+    assert cyril_phish["brand_typosquat_similarity"] == 1.0
 
     # News article mentioning bank/dichvucong/vneid MUST NOT trigger host brand/fake_gov false positives
     news_bank = extract_features("https://vnexpress.net/vietcombank-tang-lai-suat-tiet-kiem-4700000.html")
@@ -144,6 +154,11 @@ def test_validate_url_defang_and_strip_scheme():
     anat_phish = inspect_url_anatomy("http://v1etcombank-login.xyz/xacminh")
     assert anat_phish["registered_domain_status"] == "danger"
     assert "vietcombank" in anat_phish["brand_note"]
+
+    anat_homoglyph = inspect_url_anatomy("https://vietcоmbank.com.vn/login")
+    assert anat_homoglyph["has_homoglyph"] is True
+    assert anat_homoglyph["registered_domain_status"] == "danger"
+    assert "Homoglyph" in anat_homoglyph["brand_note"]
 
     sms = (
         "Cảnh báo: Truy cập http://v1etcombank-login.xyz/xacminh! "
@@ -315,6 +330,22 @@ def test_train_and_evaluate_v2_end_to_end_and_flask_api(tmp_path: Path):
     assert client.get("/reports/figures/model_comparison.png").status_code == 200
     assert client.get("/reports/figures/not_allowed.png").status_code == 404
 
+    # Conformal calibration & adversarial suite outputs in report + conformal field in API
+    assert "conformal_calibration" in report
+    assert 0.0 <= report["conformal_calibration"]["tau_low"] <= report["conformal_calibration"]["tau_high"] <= 1.0
+    assert report["adversarial_suite"]["total_cases"] == 6
+    assert "conformal" in body
+    assert body["conformal"]["zone"] in {"high", "low", "abstain"}
+
+    # Verify offline Manifest V3 Chrome/Edge extension structure exists on repo root
+    ext_manifest_path = STARTER_ROOT / "extension" / "manifest.json"
+    assert ext_manifest_path.exists()
+    ext_manifest = json.loads(ext_manifest_path.read_text(encoding="utf-8"))
+    assert ext_manifest["manifest_version"] == 3
+    assert ext_manifest["permissions"] == []
+    for req_file in ("popup.html", "popup.js", "popup.css", "content.js"):
+        assert (STARTER_ROOT / "extension" / req_file).exists()
+
     res_batch = client.post(
         "/analyze-batch",
         json={
@@ -352,3 +383,110 @@ def test_train_and_evaluate_v2_end_to_end_and_flask_api(tmp_path: Path):
     assert pred_phish["risk_level"] in {"high", "medium", "low"}
     pred_short = predict_cli.predict_url("https://bit.ly/3xAbCdE", loaded_bundle)
     assert pred_short["risk_level"] == "medium"
+
+
+def test_pipeline_lab_endpoints_and_live_sandbox(tmp_path: Path):
+    import time
+
+    train_csv = tmp_path / "urls.csv"
+    vn_eval_csv = tmp_path / "vn_eval.csv"
+    model_path = tmp_path / "model.joblib"
+    report_dir = tmp_path / "reports"
+
+    _build_fixture_csv(train_csv, n_domains_per_class=12)
+    with vn_eval_csv.open("w", encoding="utf-8", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["url", "label", "source", "source_date"])
+        writer.writerow(["https://so-gddt-mau.gov.vn/van-ban/123", 0, "vn_fixture", "2026-12-08"])
+        writer.writerow(["https://nganhang-mau.com.vn/dich-vu", 0, "vn_fixture", "2026-12-08"])
+        writer.writerow(["http://dichvucong-gov-vn.info/ho-so/vneid", 1, "vn_fixture", "2026-12-08"])
+        writer.writerow(["http://m0mo-nhanthuong.top/xacminh?otp=9", 1, "vn_fixture", "2026-12-08"])
+        writer.writerow(["https://thpt-mau-eval.edu.vn/lich-thi", 0, "vn_fixture", "2026-12-08"])
+        writer.writerow(["http://v1etcombank-eval.xyz/otp", 1, "vn_fixture", "2026-12-08"])
+
+    train_and_evaluate(
+        data_path=train_csv,
+        vn_eval_path=vn_eval_csv,
+        model_out=model_path,
+        report_dir=report_dir,
+    )
+
+    flask_app_module.app.config["MODEL_PATH"] = model_path
+    flask_app_module.app.config["REPORT_PATH"] = report_dir / "latest_evaluation.json"
+    flask_app_module.app.config["DATA_PATH"] = train_csv
+    flask_app_module.app.config["VN_EVAL_PATH"] = vn_eval_csv
+    client = flask_app_module.app.test_client()
+
+    # 1. Pipeline lab page & overview
+    assert client.get("/pipeline-lab").status_code == 200
+    ov = client.get("/api/lab/overview")
+    assert ov.status_code == 200
+    ov_data = ov.get_json()
+    assert ov_data["dataset"]["train_total"] == 48
+    assert ov_data["dataset"]["vn_eval_total"] == 6
+
+    # 2. Paginated defanged dataset samples
+    samp = client.get("/api/lab/dataset-sample?dataset=train&label=1&limit=5&offset=0")
+    assert samp.status_code == 200
+    samp_data = samp.get_json()
+    assert len(samp_data["rows"]) == 5
+    assert all(r["label"] == 1 for r in samp_data["rows"])
+
+    # 3. Split leakage simulation
+    sp = client.post("/api/lab/split-demo", json={"seed": 42})
+    assert sp.status_code == 200
+    sp_data = sp.get_json()
+    assert sp_data["group_split"]["leaked_domains"] == 0
+    assert sp_data["random_split"]["leaked_domains"] > 0
+
+    # 4. Feature inspector (including Cyrillic homoglyph)
+    fi = client.post("/api/lab/feature-inspect", json={"url": "https://vietc\u043embank.com.vn/login"})
+    assert fi.status_code == 200
+    fi_data = fi.get_json()
+    assert len(fi_data["base_16"]) == 16
+    assert len(fi_data["vn_8"]) == 8
+    assert fi_data["anatomy"]["has_homoglyph"] is True
+    assert len(fi_data["char_ngrams_preview"]) > 0
+
+    # 5. Live sandbox training + job polling + sandbox predict + conformal sweep
+    start_res = client.post(
+        "/api/lab/train-sandbox",
+        json={
+            "model_type": "hybrid_vn_char_lr",
+            "feature_set": "full_24",
+            "split_strategy": "group_etld1",
+            "C": 1.0,
+            "alpha": 0.05,
+        },
+    )
+    assert start_res.status_code == 200
+    job_id = start_res.get_json()["job_id"]
+
+    job_data = None
+    for _ in range(80):
+        poll_res = client.get(f"/api/lab/job/{job_id}")
+        assert poll_res.status_code == 200
+        job_data = poll_res.get_json()
+        if job_data["status"] in ("done", "error"):
+            break
+        time.sleep(0.05)
+
+    assert job_data is not None and job_data["status"] == "done"
+    assert job_data["progress_pct"] == 100
+    assert job_data["result"]["leaked_domains"] == 0
+    assert len(job_data["result"]["histogram"]["benign_counts"]) == 20
+
+    sb_pred = client.post(
+        "/api/lab/sandbox-predict",
+        json={"job_id": job_id, "url": "http://v1etcombank-login.xyz/xacminh"},
+    )
+    assert sb_pred.status_code == 200
+    sb_pred_data = sb_pred.get_json()
+    assert 0.0 <= sb_pred_data["sandbox"]["score"] <= 1.0
+    assert sb_pred_data["production"] is not None
+
+    sw = client.post("/api/lab/conformal-sweep", json={"alpha": 0.1, "job_id": job_id})
+    assert sw.status_code == 200
+    sw_data = sw.get_json()
+    assert sw_data["conformal"]["alpha"] == 0.1
+    assert 0.0 <= sw_data["conformal"]["tau_low"] <= sw_data["conformal"]["tau_high"] <= 1.0

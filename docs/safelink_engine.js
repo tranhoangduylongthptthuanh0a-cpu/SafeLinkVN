@@ -13,6 +13,15 @@
 
   const SUSPICIOUS_WORDS =
     /(?:login|verify|update|secure|account|bank|password|signin|confirm|wallet|payment|otp)/i;
+  const HIGH_RISK_OFFICIAL_PATH_WORDS =
+    /(?:verify|update|confirm|password|otp|wallet|payment)/i;
+  const CONFUSABLE_MAP = {
+    "а": "a", "е": "e", "о": "o", "р": "p", "с": "c", "х": "x", "і": "i",
+    "у": "y", "к": "k", "т": "t", "м": "m", "ѕ": "s", "ј": "j", "ν": "v",
+    "ο": "o", "α": "a", "ε": "e", "ρ": "p", "А": "A", "Е": "E", "О": "O",
+    "Р": "P", "С": "C", "Х": "X", "І": "I", "У": "Y", "К": "K", "Т": "T",
+    "М": "M",
+  };
   const VN_SUSPICIOUS_WORDS =
     /(?:dangnhap|xacminh|baomat|dichvucong|vneid|thuethu|trungthuong|quatang|vayvon|khoataikhoan|capnhat|nganhang|chuyentien|nhanthuong|mienphi|hotro|congdan|baohiem|phatnguoi|hoso)/i;
   const ACTION_WORDS =
@@ -33,7 +42,9 @@
   }
 
   function stripVietnameseAccents(text) {
-    const replaced = String(text || "").replace(/đ/g, "d").replace(/Đ/g, "D");
+    const replaced = translateMap(String(text || ""), CONFUSABLE_MAP)
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D");
     return replaced.normalize("NFD").replace(/\p{Mn}/gu, "");
   }
 
@@ -318,11 +329,16 @@
     const pathQueryText = `${p.path}${p.query ? "?" + p.query : ""}`;
 
     const accentFreeValue = stripVietnameseAccents(p.value);
-    const keywordScanText = officialSet.has(parts.registeredDomain)
-      ? stripVietnameseAccents(`${parts.subdomain} ${pathQueryText}`)
-      : accentFreeValue;
-
-    const hasEngWord = SUSPICIOUS_WORDS.test(keywordScanText) ? 1 : 0;
+    let keywordScanText = accentFreeValue;
+    let hasEngWord = SUSPICIOUS_WORDS.test(keywordScanText) ? 1 : 0;
+    if (officialSet.has(parts.registeredDomain)) {
+      keywordScanText = stripVietnameseAccents(`${parts.subdomain} ${pathQueryText}`);
+      if (p.scheme === "https" && !p.asciiHost.includes("xn--")) {
+        hasEngWord = HIGH_RISK_OFFICIAL_PATH_WORDS.test(keywordScanText) ? 1 : 0;
+      } else {
+        hasEngWord = SUSPICIOUS_WORDS.test(keywordScanText) ? 1 : 0;
+      }
+    }
     const hasVnWord = VN_SUSPICIOUS_WORDS.test(keywordScanText) ? 1 : 0;
     const hasActionWord = ACTION_WORDS.test(accentFreeValue);
 
@@ -558,23 +574,29 @@
         (features.at_sign_count || 0) > 0
     );
 
+    const conf = model.conformal_calibration || {};
+    const tauLow = typeof conf.tau_low === "number" ? conf.tau_low : 0.35;
+    const tauHigh = typeof conf.tau_high === "number" ? conf.tau_high : 0.65;
+    const alpha = typeof conf.alpha === "number" ? conf.alpha : 0.05;
+    const conformalZone = primaryScore >= tauHigh ? "high" : (primaryScore <= tauLow ? "low" : "abstain");
+
     let riskLevel;
     let riskLabel;
     if (isShortener && !shortenerHasCue) {
       riskLevel = "medium";
       riskLabel = "Cần kiểm tra thêm — Link rút gọn bị che tên miền đích (chưa thể kết luận ngoại tuyến)";
-    } else if (isShortener && shortenerHasCue && primaryScore >= 0.65) {
+    } else if (isShortener && shortenerHasCue && primaryScore >= tauHigh) {
       riskLevel = "high";
       riskLabel = "Nguy cơ cao — Link rút gọn kèm từ khóa lừa đảo/mạo danh trong đường dẫn";
-    } else if (primaryScore >= 0.65) {
+    } else if (primaryScore >= tauHigh) {
       riskLevel = "high";
-      riskLabel = "Nguy cơ cao — Mô hình lai phát hiện nhiều dấu hiệu lừa đảo (phishing)";
-    } else if (primaryScore < 0.35 && dtRes.prob < 0.75) {
+      riskLabel = "Nguy cơ cao — Vượt ngưỡng bảo chứng Conformal phía phishing";
+    } else if (primaryScore <= tauLow && dtRes.prob < 0.75) {
       riskLevel = "low";
-      riskLabel = "Nguy cơ thấp theo cấu trúc chuỗi — Không thay thế xác minh thực tế";
+      riskLabel = "Nguy cơ thấp theo cấu trúc chuỗi — Thuộc vùng an toàn Conformal";
     } else {
       riskLevel = "medium";
-      riskLabel = "Cần kiểm tra thêm — Điểm nguy cơ ở vùng trung tính hoặc các mô hình chưa đồng thuận";
+      riskLabel = "Vùng bất định Conformal (Abstain) — Cần kiểm tra thêm trước khi bấm";
     }
 
     const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
@@ -589,6 +611,13 @@
       model_agreement: modelAgreement,
       risk_level: riskLevel,
       risk_label: riskLabel,
+      conformal: {
+        alpha,
+        confidence_pct: Math.round((1.0 - alpha) * 1000) / 10,
+        tau_low: Math.round(tauLow * 10000) / 10000,
+        tau_high: Math.round(tauHigh * 10000) / 10000,
+        zone: conformalZone,
+      },
       reasons: surrRes.reasons,
       signals: buildHumanSignals(features),
       suspicious_ngrams: hybRes.topNgrams,

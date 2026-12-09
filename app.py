@@ -15,26 +15,28 @@ from feature_extraction import (
     build_human_signals,
     extract_features,
     extract_urls_from_text,
-    get_registered_domain,
     inspect_url_anatomy,
 )
 import models as _custom_models  # noqa: F401  # Ensures custom estimators resolve under joblib.load
+from pipeline_lab import lab_bp
 
 
 ROOT = Path(__file__).resolve().parent
 DEFAULT_MODEL_PATH = ROOT / "model.joblib"
 DEFAULT_REPORT_PATH = ROOT / "reports" / "latest_evaluation.json"
-ALLOWED_FIGURES = {
+FIGURE_ORDER = (
     "model_comparison.png",
     "roc_pr_curves.png",
-    "confusion_matrix_comparison.png",
     "ablation_vn_features.png",
-}
+    "confusion_matrix_comparison.png",
+)
+ALLOWED_FIGURES = set(FIGURE_ORDER)
 
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
 app.config["MODEL_PATH"] = DEFAULT_MODEL_PATH
 app.config["REPORT_PATH"] = DEFAULT_REPORT_PATH
+app.register_blueprint(lab_bp)
 
 _CACHE_LOCK = threading.Lock()
 _MODEL_CACHE: dict[str, object] = {"path": None, "mtime": None, "bundle": None}
@@ -165,21 +167,29 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
         or features.get("at_sign_count", 0) > 0
     )
 
+    conf = bundle.get("conformal_calibration") or {}
+    tau_low = float(conf.get("tau_low", 0.35))
+    tau_high = float(conf.get("tau_high", 0.65))
+    alpha = float(conf.get("alpha", 0.05))
+    conformal_zone = (
+        "high" if primary_score >= tau_high else ("low" if primary_score <= tau_low else "abstain")
+    )
+
     if is_shortener and not shortener_has_cue:
         risk_level = "medium"
         risk_label = "Cần kiểm tra thêm — Link rút gọn bị che tên miền đích (chưa thể kết luận ngoại tuyến)"
-    elif is_shortener and shortener_has_cue and primary_score >= 0.65:
+    elif is_shortener and shortener_has_cue and primary_score >= tau_high:
         risk_level = "high"
         risk_label = "Nguy cơ cao — Link rút gọn kèm từ khóa lừa đảo/mạo danh trong đường dẫn"
-    elif primary_score >= 0.65:
+    elif primary_score >= tau_high:
         risk_level = "high"
-        risk_label = "Nguy cơ cao — Mô hình lai phát hiện nhiều dấu hiệu lừa đảo (phishing)"
-    elif primary_score < 0.35 and (ensemble_score is None or ensemble_score < 0.60):
+        risk_label = "Nguy cơ cao — Vượt ngưỡng bảo chứng Conformal phía phishing"
+    elif primary_score <= tau_low and (ensemble_score is None or ensemble_score < 0.60):
         risk_level = "low"
-        risk_label = "Nguy cơ thấp theo cấu trúc chuỗi — Không thay thế xác minh thực tế"
+        risk_label = "Nguy cơ thấp theo cấu trúc chuỗi — Thuộc vùng an toàn Conformal"
     else:
         risk_level = "medium"
-        risk_label = "Cần kiểm tra thêm — Điểm nguy cơ ở vùng trung tính hoặc các mô hình chưa đồng thuận"
+        risk_label = "Vùng bất định Conformal (Abstain) — Cần kiểm tra thêm trước khi bấm"
 
     latency_ms = round((time.perf_counter() - t0) * 1000, 2)
 
@@ -195,6 +205,13 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
         "model_agreement": model_agreement,
         "risk_level": risk_level,
         "risk_label": risk_label,
+        "conformal": {
+            "alpha": alpha,
+            "confidence_pct": round((1.0 - alpha) * 100, 1),
+            "tau_low": round(tau_low, 4),
+            "tau_high": round(tau_high, 4),
+            "zone": conformal_zone,
+        },
         "reasons": explain_tree_path_vi(surrogate_model, vector, model_features),
         "signals": build_human_signals(features),
         "suspicious_ngrams": suspicious_ngrams,
@@ -322,9 +339,9 @@ def evaluation_report():
         return jsonify({"available": False, "available_figures": []})
     data = json.loads(report_path.read_text(encoding="utf-8"))
     figures_dir = report_path.parent / "figures"
-    available_figures = sorted(
-        name for name in ALLOWED_FIGURES if (figures_dir / name).exists()
-    )
+    available_figures = [
+        name for name in FIGURE_ORDER if (figures_dir / name).exists()
+    ]
     return jsonify({
         "available": True,
         "report": data,

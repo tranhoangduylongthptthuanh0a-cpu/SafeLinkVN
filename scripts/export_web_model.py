@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+import shutil
 import sys
 
 import joblib
@@ -69,7 +70,7 @@ def export_web_model(
     vn_eval_hyb = (report.get("vn_eval") or {}).get("models", {}).get("hybrid_vn_char_lr", {})
 
     payload = {
-        "version": bundle.get("version", "2.0"),
+        "version": bundle.get("version", "2.1"),
         "trained_at": bundle.get("trained_at"),
         "feature_names": FEATURE_NAMES,
         "feature_labels_vi": FEATURE_LABELS_VI,
@@ -78,6 +79,12 @@ def export_web_model(
         "multi_part_suffixes": sorted(_MULTI_LEVEL_SUFFIXES, key=len, reverse=True),
         "vn_brand_official_domains": {
             brand: sorted(doms) for brand, doms in VN_BRAND_OFFICIAL_DOMAINS.items()
+        },
+        "conformal_calibration": bundle.get("conformal_calibration") or {
+            "alpha": 0.05,
+            "confidence_level": 0.95,
+            "tau_low": 0.35,
+            "tau_high": 0.65,
         },
         "hybrid": {
             "scaler_mean": [round(float(x), 6) for x in hybrid.scaler_.mean_],
@@ -106,6 +113,13 @@ def export_web_model(
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    ext_dir = ROOT / "extension"
+    if ext_dir.exists():
+        shutil.copy2(out_path, ext_dir / "model_weights.json")
+        engine_js = ROOT / "docs" / "safelink_engine.js"
+        if engine_js.exists():
+            shutil.copy2(engine_js, ext_dir / "safelink_engine.js")
     return out_path
 
 

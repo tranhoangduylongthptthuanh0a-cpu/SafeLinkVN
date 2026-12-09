@@ -14,7 +14,6 @@ from feature_extraction import (
     FEATURE_NAMES,
     build_human_signals,
     extract_features,
-    get_registered_domain,
     inspect_url_anatomy,
 )
 import models as _custom_models  # noqa: F401  # Registers custom classes for joblib.load
@@ -133,21 +132,29 @@ def predict_url(url: str, bundle: dict) -> dict:
         or features.get("at_sign_count", 0) > 0
     )
 
+    conf = bundle.get("conformal_calibration") or {}
+    tau_low = float(conf.get("tau_low", 0.35))
+    tau_high = float(conf.get("tau_high", 0.65))
+    alpha = float(conf.get("alpha", 0.05))
+    conformal_zone = (
+        "high" if primary_score >= tau_high else ("low" if primary_score <= tau_low else "abstain")
+    )
+
     if is_shortener and not shortener_has_cue:
         risk_level = "medium"
         risk_label = "Cần kiểm tra thêm — Link rút gọn bị che tên miền đích (chưa thể kết luận ngoại tuyến)"
-    elif is_shortener and shortener_has_cue and primary_score >= 0.65:
+    elif is_shortener and shortener_has_cue and primary_score >= tau_high:
         risk_level = "high"
         risk_label = "Nguy cơ cao — Link rút gọn kèm từ khóa lừa đảo/mạo danh trong đường dẫn"
-    elif primary_score >= 0.65:
+    elif primary_score >= tau_high:
         risk_level = "high"
-        risk_label = "Nguy cơ cao — Mô hình lai phát hiện nhiều dấu hiệu lừa đảo (phishing)"
-    elif primary_score < 0.35 and (rf_score is None or rf_score < 0.60):
+        risk_label = "Nguy cơ cao — Vượt ngưỡng bảo chứng Conformal phía phishing"
+    elif primary_score <= tau_low and (rf_score is None or rf_score < 0.60):
         risk_level = "low"
-        risk_label = "Nguy cơ thấp theo cấu trúc chuỗi — Không thay thế xác minh thực tế"
+        risk_label = "Nguy cơ thấp theo cấu trúc chuỗi — Thuộc vùng an toàn Conformal"
     else:
         risk_level = "medium"
-        risk_label = "Cần kiểm tra thêm — Điểm nguy cơ ở vùng trung tính hoặc các mô hình chưa đồng thuận"
+        risk_label = "Vùng bất định Conformal (Abstain) — Cần kiểm tra thêm trước khi bấm"
 
     latency_ms = round((time.perf_counter() - t0) * 1000, 2)
     return {
@@ -155,6 +162,13 @@ def predict_url(url: str, bundle: dict) -> dict:
         "registered_domain": reg_domain,
         "risk_level": risk_level,
         "risk_label": risk_label,
+        "conformal": {
+            "alpha": alpha,
+            "confidence_pct": round((1.0 - alpha) * 100, 1),
+            "tau_low": round(tau_low, 4),
+            "tau_high": round(tau_high, 4),
+            "zone": conformal_zone,
+        },
         "hybrid_score": round(hybrid_score, 4) if hybrid_score is not None else None,
         "random_forest_score": round(rf_score, 4) if rf_score is not None else None,
         "decision_tree_score": round(dt_score, 4),

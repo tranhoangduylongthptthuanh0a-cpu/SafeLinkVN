@@ -1,6 +1,6 @@
 {
-  "note": "Kết quả tự sinh từ lần chạy thực nghiệm thật (v2.0); không có số liệu được điền sẵn.",
-  "trained_at": "2026-12-08T13:01:10.432563+00:00",
+  "note": "Kết quả tự sinh từ lần chạy thực nghiệm thật (v2.1); không có số liệu được điền sẵn.",
+  "trained_at": "2026-12-09T09:10:19.310594+00:00",
   "split": "StratifiedGroupKFold(n_splits=5, shuffle=True, random_state=42) by offline registered_domain (eTLD+1)",
   "feature_count_total": 24,
   "feature_count_base": 16,
@@ -524,6 +524,64 @@
       "std": 0.0277
     }
   },
+  "conformal_calibration": {
+    "method": "Class-Conditional Split Conformal Calibration (OOF Hybrid Probabilities)",
+    "alpha": 0.05,
+    "confidence_level": 0.95,
+    "tau_low": 0.3695,
+    "tau_high": 0.677,
+    "coverage_rate": 0.893,
+    "abstain_rate": 0.107,
+    "selective_precision": 0.9452,
+    "selective_recall": 0.9432,
+    "selective_f1": 0.9442,
+    "selective_fpr": 0.055,
+    "selective_fnr": 0.0568
+  },
+  "temporal_drift": {
+    "cutoff_year": 2022,
+    "train_rows": 13836,
+    "train_benign": 6040,
+    "train_phishing": 7796,
+    "test_rows": 2689,
+    "test_benign": 1954,
+    "test_phishing": 735,
+    "test_unique_domains": 1645,
+    "models": {
+      "decision_tree": {
+        "precision_phishing": 0.36117936117936117,
+        "recall_phishing": 0.8,
+        "f1_phishing": 0.49767245027507406,
+        "balanced_accuracy": 0.6338792221084955,
+        "roc_auc": 0.6675220548813179,
+        "pr_auc": 0.43365961487129795
+      },
+      "random_forest": {
+        "precision_phishing": 0.5,
+        "recall_phishing": 0.9210884353741496,
+        "f1_phishing": 0.6481570129248444,
+        "balanced_accuracy": 0.7873098266942395,
+        "roc_auc": 0.8024004484086367,
+        "pr_auc": 0.5818044054578814
+      },
+      "char_ngram_lr": {
+        "precision_phishing": 0.7732843137254902,
+        "recall_phishing": 0.8585034013605443,
+        "f1_phishing": 0.8136686009026435,
+        "balanced_accuracy": 0.8819129084591872,
+        "roc_auc": 0.9444297063758974,
+        "pr_auc": 0.8548103783327858
+      },
+      "hybrid_vn_char_lr": {
+        "precision_phishing": 0.7671232876712328,
+        "recall_phishing": 0.9142857142857143,
+        "f1_phishing": 0.8342644320297952,
+        "balanced_accuracy": 0.9049422430179851,
+        "roc_auc": 0.9576950124983463,
+        "pr_auc": 0.8872606178829733
+      }
+    }
+  },
   "top_feature_importances": {
     "decision_tree": [
       {
@@ -610,7 +668,7 @@
       }
     ]
   },
-  "decision_tree_rules_file": "reports/decision_tree_rules.txt",
+  "decision_tree_rules_file": "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/decision_tree_rules.txt",
   "vn_eval": {
     "total_rows_loaded": 1022,
     "rows_after_domain_dedup": 1022,
@@ -766,8 +824,8 @@
     "note": "Bài kiểm thử chức năng trên 12 tình huống biên (6 benign dễ nhầm + 6 phishing biến thể), tách biệt với kiểm định chéo.",
     "total_cases": 12,
     "model_pass_counts": {
-      "decision_tree": 10,
-      "random_forest": 10,
+      "decision_tree": 11,
+      "random_forest": 11,
       "char_ngram_lr": 9,
       "hybrid_vn_char_lr": 11
     },
@@ -799,8 +857,8 @@
         "expected_label": 0,
         "scenario": "Tên miền phụ chính thức ngân hàng",
         "predictions": {
-          "decision_tree": 1,
-          "random_forest": 1,
+          "decision_tree": 0,
+          "random_forest": 0,
           "char_ngram_lr": 1,
           "hybrid_vn_char_lr": 1
         }
@@ -906,16 +964,94 @@
       }
     ]
   },
+  "adversarial_suite": {
+    "note": "Kiểm thử bền vững đối kháng (6 ca tấn công Homoglyph Cyrillic, chèn từ khóa sạch và che bằng ký tự @).",
+    "total_cases": 6,
+    "model_pass_counts": {
+      "decision_tree": 4,
+      "random_forest": 5,
+      "char_ngram_lr": 5,
+      "hybrid_vn_char_lr": 6
+    },
+    "cases": [
+      {
+        "defanged_url": "hxxps://vietcоmbank[.]com[.]vn/login",
+        "expected_label": 1,
+        "scenario": "Tấn công Homoglyph chữ Cyrillic 'о' giả mạo ngân hàng",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxps://dіchvucong[.]gov[.]vn/hoso",
+        "expected_label": 1,
+        "scenario": "Tấn công Homoglyph chữ Cyrillic 'і' giả mạo cổng công",
+        "predictions": {
+          "decision_tree": 0,
+          "random_forest": 0,
+          "char_ngram_lr": 0,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxps://mоmo[.]vn/nhanthuong",
+        "expected_label": 1,
+        "scenario": "Tấn công Homoglyph chữ Cyrillic 'о' giả mạo ví điện tử",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxp://v1etcombank-login[.]xyz/tin-tuc/thong-bao-tuyen-sinh-2026/xacminh",
+        "expected_label": 1,
+        "scenario": "Chèn đường dẫn tin tức hợp lệ để che dấu hiệu phishing",
+        "predictions": {
+          "decision_tree": 0,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxps://vnexpress[.]net[.]xacminh-baomat[.]xyz/vietcombank",
+        "expected_label": 1,
+        "scenario": "Mượn tên miền báo chí làm subdomain của miền lừa đảo",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      },
+      {
+        "defanged_url": "hxxps://dichvucong[.]gov[.]vn@v1etcombank-login[.]xyz/hoso",
+        "expected_label": 1,
+        "scenario": "Đánh lừa thị giác bằng ký tự @ (userinfo masking)",
+        "predictions": {
+          "decision_tree": 1,
+          "random_forest": 1,
+          "char_ngram_lr": 1,
+          "hybrid_vn_char_lr": 1
+        }
+      }
+    ]
+  },
   "error_analysis": {
     "total_false_positives": 2085,
     "total_false_negatives": 1406,
     "exported_rows": 100,
-    "csv_path": "reports/error_analysis.csv"
+    "csv_path": "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/error_analysis.csv"
   },
   "figures": [
-    "reports/figures/model_comparison.png",
-    "reports/figures/ablation_vn_features.png",
-    "reports/figures/roc_pr_curves.png",
-    "reports/figures/confusion_matrix_comparison.png"
+    "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/figures/model_comparison.png",
+    "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/figures/ablation_vn_features.png",
+    "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/figures/roc_pr_curves.png",
+    "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/figures/confusion_matrix_comparison.png"
   ]
 }

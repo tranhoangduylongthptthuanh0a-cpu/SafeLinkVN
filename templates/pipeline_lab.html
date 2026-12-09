@@ -1,0 +1,1341 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SafeLink VN — Học cách tạo AI (Trực tiếp)</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='lab.css') }}">
+</head>
+<body>
+  <main class="shell shell-wide">
+    <nav class="top-nav" aria-label="Điều hướng chính">
+      <a href="/" class="nav-pill">Công cụ Phân tích URL</a>
+      <a href="/pipeline-lab" class="nav-pill nav-pill-active" aria-current="page">Học cách tạo AI (Trực tiếp)</a>
+    </nav>
+
+    <header class="hero lab-hero">
+      <h1>Học cách AI phát hiện đường link lừa đảo</h1>
+      <p class="subtitle">Trải nghiệm trực quan 6 bước xây dựng AI ngay trên máy — gõ thử, kéo thanh trượt và xem AI tự học trực tiếp, dễ hiểu cho học sinh THPT.</p>
+    </header>
+
+    <section class="panel lab-panel">
+      <div class="stepper" role="tablist" aria-label="6 bước học quy trình AI">
+        <button id="step-tab-1" class="step-btn active visited" type="button" data-step="1" role="tab" aria-selected="true">
+          <span class="step-num">Bước 1</span>
+          <span class="step-title">Chuẩn bị dữ liệu</span>
+        </button>
+        <button id="step-tab-2" class="step-btn" type="button" data-step="2" role="tab" aria-selected="false">
+          <span class="step-num">Bước 2</span>
+          <span class="step-title">Chia đề thi công bằng</span>
+        </button>
+        <button id="step-tab-3" class="step-btn" type="button" data-step="3" role="tab" aria-selected="false">
+          <span class="step-num">Bước 3</span>
+          <span class="step-title">Máy &quot;đọc&quot; link ra sao?</span>
+        </button>
+        <button id="step-tab-4" class="step-btn" type="button" data-step="4" role="tab" aria-selected="false">
+          <span class="step-num">Bước 4</span>
+          <span class="step-title">Tự tay dạy AI</span>
+        </button>
+        <button id="step-tab-5" class="step-btn" type="button" data-step="5" role="tab" aria-selected="false">
+          <span class="step-num">Bước 5</span>
+          <span class="step-title">Khi nào AI nên ngập ngừng?</span>
+        </button>
+        <button id="step-tab-6" class="step-btn" type="button" data-step="6" role="tab" aria-selected="false">
+          <span class="step-num">Bước 6</span>
+          <span class="step-title">Thử thách ngoài đời thật</span>
+        </button>
+      </div>
+
+      <!-- STEP 1: DATA & FAIRNESS -->
+      <section id="step-pane-1" class="step-pane">
+        <h2>Bước 1 — Chuẩn bị kho link mẫu sạch và cân bằng</h2>
+        <p class="muted">Để AI không đoán mò theo thói quen xấu, bước đầu tiên là chọn lọc dữ liệu công bằng giữa hai nhóm: link an toàn và link lừa đảo.</p>
+
+        <div id="step1-kpis" class="kpi-grid"></div>
+
+        <h3>So sánh trực quan: Tránh bẫy &quot;học tủ&quot; khóa bảo mật HTTPS</h3>
+        <div class="svg-box">
+          <svg id="bias-svg" viewBox="0 0 760 220" role="img" aria-label="Biểu đồ so sánh độ cân bằng khóa bảo mật và đường dẫn"></svg>
+        </div>
+
+        <div class="callout-exam">
+          <strong>Vì sao phải lọc kỹ?</strong> Một số bộ dữ liệu sẵn trên mạng bị lệch: 100% link sạch đều có khóa <code>https://</code> và không có đuôi dài. Nếu dùng dữ liệu đó, AI sẽ &quot;học tủ&quot; hễ thấy <code>https://</code> là đoán an toàn — cực kỳ nguy hiểm vì hơn một nửa link lừa đảo hiện nay cũng có <code>https://</code>.
+        </div>
+
+        <h3>Xem thử nhanh dữ liệu thật (đã khóa ký tự chấm để an toàn)</h3>
+        <div class="filter-bar">
+          <div class="filter-field">
+            <label for="filter-dataset">Nhóm dữ liệu</label>
+            <select id="filter-dataset">
+              <option value="train">Kho để AI học</option>
+              <option value="vn_eval">Kho Việt Nam để thi riêng</option>
+            </select>
+          </div>
+          <div class="filter-field">
+            <label for="filter-source">Nguồn thu thập</label>
+            <select id="filter-source"><option value="all">Tất cả nguồn</option></select>
+          </div>
+          <div class="filter-field">
+            <label for="filter-label">Loại link</label>
+            <select id="filter-label">
+              <option value="all">Cả hai loại</option>
+              <option value="0">Link an toàn</option>
+              <option value="1">Link lừa đảo</option>
+            </select>
+          </div>
+          <button id="refresh-samples-btn" type="button" class="secondary-btn">Đổi trang mẫu</button>
+        </div>
+        <div class="table-wrap">
+          <table class="batch-table">
+            <thead>
+              <tr><th>Đường link (đã khóa bấm)</th><th>Loại</th><th>Nguồn</th><th>Có HTTPS</th></tr>
+            </thead>
+            <tbody id="sample-tbody"></tbody>
+          </table>
+        </div>
+        <div class="pager-row">
+          <span id="sample-pager-info">Đang tải…</span>
+          <div>
+            <button id="sample-prev-btn" type="button" class="mini-btn">← Trang trước</button>
+            <button id="sample-next-btn" type="button" class="mini-btn">Trang sau →</button>
+          </div>
+        </div>
+
+        <details id="provenance-details" class="glossary-box" hidden>
+          <summary>Mở rộng: Thống kê chi tiết theo nguồn, năm &amp; mã kiểm chứng tệp</summary>
+          <div class="split-compare-grid" style="margin-top:10px;">
+            <div class="table-wrap">
+              <table class="batch-table">
+                <thead><tr><th>Nguồn</th><th>An toàn</th><th>Lừa đảo</th><th>Tổng</th></tr></thead>
+                <tbody id="sources-tbody"></tbody>
+              </table>
+            </div>
+            <div class="table-wrap">
+              <table class="batch-table">
+                <thead><tr><th>Năm</th><th>An toàn</th><th>Lừa đảo</th><th>Tổng</th></tr></thead>
+                <tbody id="years-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+          <div id="provenance-body" class="muted"></div>
+        </details>
+      </section>
+
+      <!-- STEP 2: FAIR SPLIT -->
+      <section id="step-pane-2" class="step-pane" hidden>
+        <h2>Bước 2 — Chia phần học và phần thi cho công bằng <span class="live-badge">Mô phỏng trực tiếp</span></h2>
+        <p class="muted">Một trang lừa đảo thường tạo hàng chục link con chỉ khác phần đuôi. Nếu chia bừa, AI học 1 link rồi gặp lại đúng trang đó trong đề thi sẽ cho điểm cao ảo.</p>
+
+        <div class="filter-bar">
+          <div class="filter-field">
+            <label for="split-seed-input">Mã xáo trộn thử</label>
+            <input id="split-seed-input" type="number" min="0" max="99999" value="42">
+          </div>
+          <button id="run-split-demo-btn" type="button" class="primary-btn primary-btn-inline">Thử xáo trộn lần khác</button>
+        </div>
+
+        <div id="split-demo-result" hidden>
+          <h3>Sơ đồ dòng chảy: Chia bừa làm lọt đề vs. Gom gọn theo trang web</h3>
+          <div class="svg-box">
+            <svg id="split-flow-svg" viewBox="0 0 760 210" role="img" aria-label="Sơ đồ minh họa chia bừa bị lọt trang web sang đề thi"></svg>
+          </div>
+
+          <div class="split-compare-grid">
+            <div class="compare-card compare-card-bad">
+              <h3>Cách 1: Chia bừa ngẫu nhiên 80/20</h3>
+              <p id="rand-split-summary" class="muted"></p>
+              <div id="rand-split-kpi" class="kpi-grid"></div>
+            </div>
+            <div class="compare-card compare-card-good">
+              <h3>Cách 2: Gom gọn từng trang web rồi mới chia</h3>
+              <p id="grp-split-summary" class="muted"></p>
+              <div id="grp-split-kpi" class="kpi-grid"></div>
+            </div>
+          </div>
+
+          <h3>Ví dụ các trang web bị &quot;lọt đề&quot; nếu chia bừa</h3>
+          <div class="table-wrap">
+            <table class="batch-table">
+              <thead><tr><th>Trang web (Tên miền chính)</th><th>Số link nằm trong tập học</th><th>Số link lọt sang đề thi</th></tr></thead>
+              <tbody id="leaked-domains-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <details class="glossary-box">
+          <summary>Ghi chú thuật ngữ để học sinh trả lời hội đồng</summary>
+          <ul>
+            <li><strong>Tên miền chính (eTLD+1):</strong> Phần gốc đại diện cho chủ sở hữu trang web, kể cả đuôi 2 cấp của Việt Nam như <code>.com.vn</code>, <code>.gov.vn</code>, <code>.edu.vn</code>.</li>
+            <li><strong>Chia nhóm phân tầng (StratifiedGroupKFold):</strong> Chia đều tỷ lệ 2 lớp nhưng luôn giữ mọi đường link cùng một tên miền chính ở chung một bên.</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- STEP 3: HOW MACHINE READS A LINK -->
+      <section id="step-pane-3" class="step-pane" hidden>
+        <h2>Bước 3 — Máy tính &quot;đọc&quot; đường link trực tiếp khi bạn gõ <span class="live-badge">Phản hồi tức thì</span></h2>
+        <p class="muted">Hãy thử gõ hoặc sửa bất kỳ ký tự nào vào ô bên dưới — hệ thống tự động tách cấu trúc, bật sáng dấu hiệu nghi ngờ và cắt mảnh chữ cái ngay lập tức.</p>
+
+        <label for="feat-url-input">Gõ hoặc dán đường link để xem máy phân tích trực tiếp</label>
+        <div class="filter-bar">
+          <div class="filter-field" style="flex:1; min-width:260px;">
+            <input id="feat-url-input" type="text" value="https://vietcоmbank.com.vn/login" placeholder="Dán đường link bắt đầu bằng http:// hoặc https://">
+          </div>
+          <button id="inspect-feat-btn" type="button" class="primary-btn primary-btn-inline">Phân tích ngay</button>
+        </div>
+
+        <div class="samples-row" style="margin-bottom:12px;">
+          <button type="button" class="sample-btn feat-preset" data-url="https://vietcоmbank.com.vn/login">Giả chữ &apos;о&apos; tiếng Nga giống hệt &apos;o&apos;</button>
+          <button type="button" class="sample-btn feat-preset" data-url="https://dichvucong.gov.vn/p/home/dvc-trang-chu.html">Trang dịch vụ công thật</button>
+          <button type="button" class="sample-btn feat-preset" data-url="http://v1etcombank-login.xyz/xacminh">Đánh tráo số 1 thay chữ i</button>
+          <button type="button" class="sample-btn feat-preset" data-url="https://bit.ly/3xAbCdE">Link rút gọn che đích</button>
+        </div>
+
+        <div id="feat-inspect-msg" class="message" role="alert"></div>
+
+        <div id="feat-inspect-result" hidden>
+          <h3>4 mảnh cấu tạo của đường link</h3>
+          <div id="feat-anatomy-pills" class="anatomy-strip"></div>
+
+          <h3>Những dấu hiệu đang bật sáng ngay lúc này</h3>
+          <div id="feat-active-highlights" class="highlight-strip"></div>
+
+          <h3>Các mảnh ghép chữ cái (3–5 ký tự) sau khi bỏ phần http/https</h3>
+          <p id="feat-stripped-text" class="snapshot-bar"></p>
+          <div id="feat-ngrams-box" class="ngram-chips"></div>
+
+          <details id="feat-all24-details" class="glossary-box">
+            <summary>Xem đủ bảng 24 con số máy vừa đo cho đường link này</summary>
+            <div class="feature-split-grid" style="margin-top:10px;">
+              <div class="feature-card-col">
+                <h4>16 Dấu hiệu chung (độ dài, ký tự lạ...)</h4>
+                <div id="feat-base-list" class="feat-list"></div>
+              </div>
+              <div class="feature-card-col">
+                <h4>8 Dấu hiệu riêng cho tiếng Việt</h4>
+                <div id="feat-vn-list" class="feat-list"></div>
+              </div>
+            </div>
+          </details>
+        </div>
+
+        <div class="callout-exam">
+          <strong>Điểm thông minh:</strong> Máy cắt bỏ chữ <code>http://</code> hay <code>https://</code> trước khi cắt mảnh chữ để không lệ thuộc vào khóa bảo mật, đồng thời tự đổi chữ cái nước ngoài viết giống hệt sang chữ thường để bắt chiêu mạo danh.
+        </div>
+      </section>
+
+      <!-- STEP 4: LIVE HANDS-ON TRAINING -->
+      <section id="step-pane-4" class="step-pane" hidden>
+        <h2>Bước 4 — Tự tay thử dạy AI <span class="live-badge">1 bấm chạy ngay</span></h2>
+        <p class="muted">Bấm chọn bất kỳ nút thí nghiệm gợi ý nào bên dưới để chạy ngay lập tức và xem biểu đồ so sánh điểm thật trước mắt bạn.</p>
+
+        <div class="samples-box">
+          <span class="samples-title">Bấm vào 1 thí nghiệm để AI tự học ngay:</span>
+          <div class="samples-row">
+            <button type="button" class="sample-btn exp-preset" data-model="hybrid_vn_char_lr" data-feat="full_24" data-split="group_etld1" data-c="1.0" data-depth="5">1. Cách chuẩn (Đủ 24 dấu hiệu + mảnh chữ)</button>
+            <button type="button" class="sample-btn exp-preset" data-model="hybrid_vn_char_lr" data-feat="base_16" data-split="group_etld1" data-c="1.0" data-depth="5">2. Thử bỏ 8 dấu hiệu tiếng Việt</button>
+            <button type="button" class="sample-btn exp-preset" data-model="decision_tree" data-feat="full_24" data-split="random_leaky" data-c="1.0" data-depth="14">3. Thử chia đề bị lọt + học vẹt</button>
+          </div>
+        </div>
+
+        <div class="controls-grid">
+          <div class="ctrl-group">
+            <label for="sb-model">Cách học của AI</label>
+            <select id="sb-model">
+              <option value="hybrid_vn_char_lr">Kết hợp 24 dấu hiệu + đọc mảnh chữ</option>
+              <option value="char_ngram_lr">Chỉ đọc mảnh ghép chữ cái</option>
+              <option value="logistic_regression">Cộng điểm tuyến tính (chỉ dùng số đo)</option>
+              <option value="decision_tree">Cây hỏi - đáp (Decision Tree)</option>
+              <option value="random_forest">Nhiều cây hỏi - đáp bỏ phiếu</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label for="sb-feat">Số dấu hiệu cho AI xem</label>
+            <select id="sb-feat">
+              <option value="full_24">Đủ 24 dấu hiệu (16 chung + 8 VN)</option>
+              <option value="base_16">Chỉ 16 dấu hiệu chung (bỏ nhóm VN)</option>
+            </select>
+          </div>
+          <div class="ctrl-group">
+            <label for="sb-split">Cách chia đề thi</label>
+            <select id="sb-split">
+              <option value="group_etld1">Chia gọn theo trang web (Công bằng)</option>
+              <option value="random_leaky">Chia bừa 80/20 (Dễ bị lọt đề)</option>
+            </select>
+          </div>
+        </div>
+
+        <details class="glossary-box" style="margin-top:8px;">
+          <summary>Tùy chỉnh nâng cao (nếu muốn tự chỉnh độ khắt khe của AI)</summary>
+          <div class="controls-grid" style="margin-top:10px; background:#ffffff;">
+            <div id="ctrl-c-wrap" class="ctrl-group">
+              <label for="sb-c">Độ linh hoạt của điểm số (C): <strong id="sb-c-val">1.0</strong></label>
+              <input id="sb-c" type="range" min="0.1" max="10" step="0.1" value="1.0">
+              <span class="ctrl-hint">Số nhỏ → giữ luật đơn giản; Số lớn → bám sát từng ví dụ.</span>
+            </div>
+            <div id="ctrl-depth-wrap" class="ctrl-group" hidden>
+              <label for="sb-depth">Số tầng hỏi tối đa: <strong id="sb-depth-val">5</strong></label>
+              <input id="sb-depth" type="range" min="2" max="16" step="1" value="5">
+              <span class="ctrl-hint">Hỏi quá nhiều tầng rất dễ học thuộc lòng bài cũ.</span>
+            </div>
+            <div class="ctrl-group">
+              <label for="sb-alpha">Mức sai sót cho phép: <strong id="sb-alpha-val">5%</strong></label>
+              <input id="sb-alpha" type="range" min="1" max="25" step="1" value="5">
+              <span class="ctrl-hint">Mặc định 5% (đòi hỏi chắc chắn 95%).</span>
+            </div>
+          </div>
+        </details>
+
+        <button id="start-sandbox-btn" type="button" class="primary-btn">▶ Bắt đầu dạy AI ngay</button>
+        <div id="sandbox-error" class="message" role="alert"></div>
+
+        <div id="sandbox-progress-wrap" class="live-progress-wrap" hidden>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <strong id="sandbox-progress-title">Đang chạy…</strong>
+            <span id="sandbox-progress-pct">0%</span>
+          </div>
+          <div class="progress-track"><div id="sandbox-progress-bar" class="progress-fill"></div></div>
+          <div id="sandbox-stage-pills" class="stage-pills"></div>
+          <div id="sandbox-logs" class="log-terminal"></div>
+        </div>
+
+        <div id="sandbox-results-wrap" hidden>
+          <h3>Kết quả bài thi của AI vừa dạy</h3>
+          <div id="sandbox-takeaway" class="takeaway-box"></div>
+          <div id="sandbox-leak-banner" class="callout-warn" hidden></div>
+
+          <div class="svg-box">
+            <svg id="sandbox-bars-svg" viewBox="0 0 760 145" role="img" aria-label="Biểu đồ so sánh điểm lúc học, điểm thi thử và điểm link Việt Nam mới"></svg>
+          </div>
+
+          <div id="sandbox-metrics-kpis" class="kpi-grid"></div>
+
+          <div class="split-compare-grid">
+            <div class="compare-card">
+              <h3>Bảng chấm đúng – sai trên đề thi thử</h3>
+              <div id="sandbox-cm"></div>
+            </div>
+            <div class="compare-card">
+              <h3>8 dấu hiệu AI vừa chú ý nhất</h3>
+              <div id="sandbox-top-feats" class="feat-list"></div>
+            </div>
+          </div>
+        </div>
+
+        <div id="sandbox-predict-wrap" class="panel" style="background:#f8fafc;" hidden>
+          <h3>Thử chấm 1 đường link trên AI bạn vừa dạy</h3>
+          <p class="muted">So sánh điểm nghi ngờ giữa mô hình bạn vừa tự chỉnh với mô hình chuẩn của SafeLink VN.</p>
+          <div class="filter-bar" style="background:#ffffff;">
+            <div class="filter-field" style="flex:1; min-width:250px;">
+              <input id="sb-test-url" type="text" value="https://dіchvucong.gov.vn/hoso" placeholder="Dán đường link cần thử...">
+            </div>
+            <button id="sb-predict-btn" type="button" class="primary-btn primary-btn-inline">Chấm thử ngay</button>
+          </div>
+          <div id="sb-predict-out" class="kpi-grid"></div>
+        </div>
+
+        <div id="sandbox-history-wrap" hidden>
+          <h3>Bảng so sánh các lần bạn vừa thử</h3>
+          <div class="table-wrap">
+            <table class="batch-table">
+              <thead>
+                <tr>
+                  <th>Lần</th><th>Cách học</th><th>Số dấu hiệu</th><th>Chia đề</th><th>Lọt đề</th>
+                  <th>Điểm lúc học</th><th>Điểm thi thử</th><th>Đề VN riêng</th><th>Thời gian</th>
+                </tr>
+              </thead>
+              <tbody id="sandbox-history-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- STEP 5: WHEN AI SHOULD HESITATE -->
+      <section id="step-pane-5" class="step-pane" hidden>
+        <h2>Bước 5 — Khi nào AI nên biết &quot;ngập ngừng&quot;? <span class="live-badge">Kéo trực tiếp</span></h2>
+        <p class="muted">Kéo 2 thanh trượt bên dưới để xem ranh giới <strong>An toàn / Nhờ người xem lại / Nguy hiểm</strong> dịch chuyển và quan sát 1 đường link thay đổi kết luận ra sao.</p>
+
+        <div class="slider-panel">
+          <div class="slider-row" style="margin-bottom:10px;">
+            <label for="conformal-alpha-slider" style="margin:0;">1. Mức sai sót tối đa cho phép: <strong id="conformal-alpha-label">5% (Muốn AI chắc chắn 95%)</strong></label>
+            <input id="conformal-alpha-slider" type="range" min="1" max="20" step="1" value="5">
+          </div>
+          <div class="slider-row">
+            <label for="demo-score-slider" style="margin:0;">2. Thử kéo điểm nghi ngờ của 1 đường link: <strong id="demo-score-label">55%</strong></label>
+            <input id="demo-score-slider" type="range" min="0" max="100" step="1" value="55">
+            <span id="demo-score-verdict" class="badge badge-medium">Nhờ người xem lại</span>
+          </div>
+          <p id="conformal-source-label" class="muted" style="margin-top:8px;">Đang nạp biểu đồ điểm số…</p>
+        </div>
+
+        <div id="conformal-kpis" class="kpi-grid"></div>
+
+        <h3>Phân bố điểm dự đoán, 3 vùng quyết định &amp; vị trí các đường link thật</h3>
+        <div class="svg-box">
+          <svg id="conformal-svg" viewBox="0 0 760 275" role="img" aria-label="Biểu đồ 3 vùng quyết định và vị trí đường link ví dụ"></svg>
+        </div>
+
+        <div class="callout-exam">
+          <strong>Hãy thử kéo thanh trượt:</strong> Khi đòi hỏi chắc chắn cao hơn (cho phép sai <code>2%</code>), hai ranh giới tách xa nhau — những ca mập mờ như link giả chữ Nga <code>54,8%</code> sẽ lọt vào vùng vàng để nhắc người dùng kiểm tra lại thay vì đoán bừa.
+        </div>
+
+        <details class="glossary-box">
+          <summary>Ghi chú thuật ngữ thống kê (nếu giám khảo hỏi)</summary>
+          <ul>
+            <li><strong>Split Conformal Calibration:</strong> Tính 2 ngưỡng thống kê (<code>τ_low</code>, <code>τ_high</code>) bảo chứng tỷ lệ sai sót trên ca kết luận không vượt quá <code>α</code>.</li>
+            <li><strong>Vùng Abstain (Từ chối đoán liều):</strong> Khoảng giữa giúp người dùng hiệu chỉnh niềm tin hợp lý vào AI.</li>
+          </ul>
+        </details>
+      </section>
+
+      <!-- STEP 6: REAL-WORLD CHALLENGES -->
+      <section id="step-pane-6" class="step-pane" hidden>
+        <h2>Bước 6 — Thử thách ngoài đời thật: Link tương lai &amp; chiêu ngụy trang</h2>
+        <p class="muted">Kiểm tra khi AI học từ dữ liệu cũ (năm 2022 trở về trước) rồi đem thi trực tiếp trên các trang web hoàn toàn mới xuất hiện về sau (năm 2023–2026).</p>
+
+        <h3>Học từ link cũ (≤ 2022) → Thử sức với link mới (≥ 2023)</h3>
+        <p id="temporal-summary-note" class="muted"></p>
+        <div class="svg-box">
+          <svg id="temporal-svg" viewBox="0 0 760 190" role="img" aria-label="Biểu đồ so sánh 4 cách học khi gặp đường link mới trong tương lai"></svg>
+        </div>
+
+        <details class="glossary-box" style="margin-top:8px; margin-bottom:16px;">
+          <summary>Xem bảng số liệu chi tiết 4 mô hình</summary>
+          <div class="table-wrap" style="margin-top:8px;">
+            <table class="batch-table">
+              <thead>
+                <tr><th>Cách học của AI</th><th>Độ chính xác tổng (F1)</th><th>Độ tin khi cảnh báo</th><th>Tỷ lệ chặn link xấu</th></tr>
+              </thead>
+              <tbody id="step6-temporal-tbody"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <h3>6 chiêu ngụy trang tinh vi (Kiểm tra thực tế)</h3>
+        <div id="step6-adv-grid" class="stress-grid"></div>
+
+        <details class="glossary-box" style="margin-top:20px;">
+          <summary>Dành cho người thuyết trình: Cập nhật lại toàn bộ mô hình chuẩn (nếu vừa thêm dữ liệu mới)</summary>
+          <p class="muted" style="margin-top:8px;">Chức năng này chạy lại toàn bộ 8 mô hình so sánh, vẽ lại 4 biểu đồ và cập nhật file cho trang Web &amp; Tiện ích trình duyệt (mất khoảng 1 phút).</p>
+          <button id="open-full-retrain-btn" type="button" class="secondary-btn">Cập nhật lại toàn bộ mô hình chuẩn</button>
+          <div id="full-confirm-bar" class="callout-warn" hidden>
+            <strong>Xác nhận:</strong> Bạn có chắc muốn huấn luyện lại toàn bộ bộ mô hình chính thức? Quá trình mất khoảng 1 phút.
+            <div style="margin-top:8px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button id="confirm-full-retrain-btn" type="button" class="primary-btn primary-btn-inline">Xác nhận bắt đầu</button>
+              <button id="cancel-full-retrain-btn" type="button" class="secondary-btn">Hủy</button>
+            </div>
+          </div>
+          <div id="full-progress-wrap" class="live-progress-wrap" hidden>
+            <div style="display:flex; justify-content:space-between;">
+              <strong id="full-progress-title">Đang cập nhật mô hình chuẩn…</strong>
+              <span id="full-progress-pct">0%</span>
+            </div>
+            <div class="progress-track"><div id="full-progress-bar" class="progress-fill"></div></div>
+            <div id="full-stage-pills" class="stage-pills"></div>
+            <div id="full-logs" class="log-terminal"></div>
+          </div>
+        </details>
+      </section>
+
+      <div class="step-nav-footer">
+        <button id="prev-step-btn" type="button" class="secondary-btn" disabled>← Bước trước</button>
+        <span id="step-footer-label" class="muted" style="margin:0;">Bước 1 / 6</span>
+        <button id="next-step-btn" type="button" class="primary-btn primary-btn-inline">Bước tiếp theo →</button>
+      </div>
+    </section>
+
+    <footer>
+      SafeLink VN — Phòng thực hành tương tác hoàn toàn ngoại tuyến dành cho học sinh THPT.
+    </footer>
+  </main>
+
+  <script>
+    const MODEL_LABELS_VI = {
+      hybrid_vn_char_lr: "Kết hợp 24 dấu hiệu + mảnh chữ",
+      char_ngram_lr: "Chỉ đọc mảnh ghép chữ cái",
+      logistic_regression: "Cộng điểm tuyến tính (24 dấu hiệu)",
+      decision_tree: "Cây hỏi - đáp (Decision Tree)",
+      random_forest: "Nhiều cây hỏi - đáp bỏ phiếu"
+    };
+
+    const SOURCE_LABELS_VI = {
+      hannousse2021_cc_by_4: "Bộ quốc tế (2021)",
+      openphish_community_feed: "Cảnh báo mới OpenPhish",
+      phishvn_v3_1_1_train: "Bộ Việt Nam (tập học)",
+      phishvn_v3_1_1_eval: "Bộ Việt Nam (tập thi riêng)"
+    };
+
+    const PLAIN_FEATURE_LABELS = {
+      url_length: "Tổng độ dài đường link",
+      host_length: "Độ dài phần tên miền",
+      dot_count: "Số dấu chấm (.)",
+      hyphen_count: "Số dấu gạch nối (-)",
+      at_sign_count: "Số ký tự @ đánh lừa",
+      digit_count: "Số chữ số trong link",
+      path_length: "Độ dài phần đuôi phía sau",
+      query_length: "Độ dài phần tham số (?...)",
+      query_param_count: "Số biến tham số phía sau",
+      subdomain_count: "Số lớp tên miền phụ",
+      uses_https: "Có khóa bảo mật https://",
+      host_is_ip: "Dùng dãy số IP thay vì tên chữ",
+      has_punycode: "Tên miền chứa mã ký tự ẩn quốc tế",
+      has_suspicious_word: "Có từ nhạy cảm tiếng Anh (login/otp...)",
+      uses_shortener: "Dùng link rút gọn che địa chỉ thật",
+      has_unusual_port: "Gắn cổng mạng lạ (:8080...)",
+      has_vn_suspicious_word: "Có từ lừa đảo tiếng Việt (xác minh, VNeID...)",
+      is_vn_official_tld: "Thuộc đuôi chính thức .gov.vn / .edu.vn",
+      brand_in_host_wrong_domain: "Nhét tên ngân hàng/cơ quan VN vào tên miền lạ",
+      brand_in_path_with_action: "Gắn tên thương hiệu kèm từ khóa tài khoản ở đuôi",
+      brand_typosquat_similarity: "Mức độ giả mạo gần giống thương hiệu VN",
+      fake_gov_edu_pattern: "Giả dạng chữ gov/edu bằng gạch nối",
+      host_entropy: "Độ lộn xộn ký tự trong tên miền",
+      path_query_entropy: "Độ lộn xộn ký tự ở phần đuôi"
+    };
+
+    const PLAIN_ADV_SCENARIOS = {
+      "Tấn công Homoglyph chữ Cyrillic 'о' giả mạo ngân hàng": "Đổi chữ 'o' thành chữ Nga 'о' giống hệt để giả ngân hàng",
+      "Tấn công Homoglyph chữ Cyrillic 'і' giả mạo cổng công": "Đổi chữ 'i' thành chữ Nga 'і' giống hệt để giả cổng dịch vụ công",
+      "Tấn công Homoglyph chữ Cyrillic 'о' giả mạo ví điện tử": "Đổi chữ 'o' thành chữ Nga 'о' giống hệt để giả ví điện tử",
+      "Chèn đường dẫn tin tức hợp lệ để che dấu hiệu phishing": "Nhét thêm cụm chữ tin tức lành mạnh vào giữa link lừa đảo",
+      "Mượn tên miền báo chí làm subdomain của miền lừa đảo": "Đặt tên báo lớn ra phía trước làm phụ để che tên miền thật phía sau",
+      "Đánh lừa thị giác bằng ký tự @ (userinfo masking)": "Dùng dấu @ để đánh lừa mắt người đọc tên miền phía trước"
+    };
+
+    const state = {
+      currentStep: 1,
+      overview: null,
+      sampleOffset: 0,
+      sampleLimit: 6,
+      sampleTotal: 0,
+      splitLoaded: false,
+      featLoaded: false,
+      conformalLoaded: false,
+      lastConformal: null,
+      lastHistogram: null,
+      latestSandboxJobId: null,
+      experimentHistory: [],
+      pollTimers: {}
+    };
+
+    function escapeHtml(text) {
+      return String(text ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;")
+        .replace(/'/g, "&#39;");
+    }
+
+    function fmtPct(v) {
+      if (v === null || v === undefined || Number.isNaN(Number(v))) return "—";
+      return `${(Number(v) * 100).toFixed(1)}%`;
+    }
+
+    function fmtScorePct(v) {
+      return fmtPct(v);
+    }
+
+    function humanizeSource(raw) {
+      const s = String(raw || "");
+      if (SOURCE_LABELS_VI[s]) return SOURCE_LABELS_VI[s];
+      const suffix = s.includes("(VN Eval)") ? " (thi riêng)" : "";
+      if (s.includes("tinnhiemmang")) return `Cổng Tín nhiệm Mạng VN${suffix}`;
+      if (s.includes("tinnhiem_org")) return `Danh sách Tín nhiệm (.org)${suffix}`;
+      if (s.includes("tinnhiem_web")) return `Danh sách Tín nhiệm (Web)${suffix}`;
+      if (s.includes("tranco_vn")) return `Web phổ biến tại Việt Nam${suffix}`;
+      if (s.startsWith("phishvn")) return `Bộ dữ liệu Việt Nam${suffix}`;
+      return s;
+    }
+
+    function makeKpiCard(title, num, sub = "", tone = "") {
+      const cls = tone ? `kpi-card kpi-card-${tone}` : "kpi-card";
+      return `<div class="${cls}"><span class="kpi-title">${escapeHtml(title)}</span><strong class="kpi-num">${escapeHtml(num)}</strong>${sub ? `<span class="kpi-sub">${escapeHtml(sub)}</span>` : ""}</div>`;
+    }
+
+    function switchStep(stepNum) {
+      const target = Math.max(1, Math.min(6, Number(stepNum)));
+      state.currentStep = target;
+      for (let i = 1; i <= 6; i++) {
+        const btn = document.getElementById(`step-tab-${i}`);
+        const pane = document.getElementById(`step-pane-${i}`);
+        const active = i === target;
+        btn.classList.toggle("active", active);
+        if (active) btn.classList.add("visited");
+        btn.setAttribute("aria-selected", active ? "true" : "false");
+        pane.hidden = !active;
+      }
+      document.getElementById("prev-step-btn").disabled = target === 1;
+      document.getElementById("next-step-btn").disabled = target === 6;
+      document.getElementById("step-footer-label").textContent = `Bước ${target} / 6`;
+
+      if (target === 2 && !state.splitLoaded) runSplitDemo(false);
+      if (target === 3 && !state.featLoaded) inspectFeatures();
+      if (target === 5 && !state.conformalLoaded) runConformalSweep();
+    }
+
+    document.querySelectorAll(".step-btn").forEach((btn) => {
+      btn.addEventListener("click", () => switchStep(Number(btn.dataset.step)));
+    });
+    document.getElementById("prev-step-btn").addEventListener("click", () => switchStep(state.currentStep - 1));
+    document.getElementById("next-step-btn").addEventListener("click", () => switchStep(state.currentStep + 1));
+
+    function renderBiasSvg(biasAudit, phiusiil) {
+      const svg = document.getElementById("bias-svg");
+      const benignHttps = Number((biasAudit.benign && biasAudit.benign.https_rate) || 0);
+      const phishHttps = Number((biasAudit.phishing && biasAudit.phishing.https_rate) || 0);
+      const benignPath = Number((biasAudit.benign && biasAudit.benign.non_root_path_rate) || 0);
+      const phishPath = Number((biasAudit.phishing && biasAudit.phishing.non_root_path_rate) || 0);
+
+      const rows = [
+        { label: "SafeLink VN · Có khóa HTTPS", a: benignHttps, b: phishHttps },
+        { label: "Bộ hay bị học tủ (đã loại) · Có HTTPS", a: phiusiil.benign_https_rate, b: phiusiil.phishing_https_rate },
+        { label: "SafeLink VN · Có đuôi đường dẫn dài", a: benignPath, b: phishPath },
+        { label: "Bộ hay bị học tủ (đã loại) · Có đuôi dài", a: phiusiil.benign_non_root_path_rate, b: phiusiil.phishing_non_root_path_rate }
+      ];
+
+      let html = `
+        <rect x="0" y="0" width="760" height="220" fill="#ffffff"/>
+        <text x="16" y="20" font-size="12" font-weight="700" fill="#0f172a">So sánh tỷ lệ giữa 2 loại link (nên gần nhau để AI không đoán mò)</text>
+        <rect x="520" y="8" width="12" height="12" rx="2" fill="#16a34a"/>
+        <text x="537" y="18" font-size="11" fill="#334155">Link an toàn</text>
+        <rect x="630" y="8" width="12" height="12" rx="2" fill="#dc2626"/>
+        <text x="647" y="18" font-size="11" fill="#334155">Link lừa đảo</text>
+      `;
+
+      rows.forEach((row, idx) => {
+        const yBase = 44 + idx * 44;
+        const barX = 290;
+        const maxW = 400;
+        const wA = Math.max(2, row.a * maxW);
+        const wB = Math.max(2, row.b * maxW);
+        html += `
+          <text x="16" y="${yBase + 16}" font-size="12" font-weight="600" fill="#1e293b">${escapeHtml(row.label)}</text>
+          <rect x="${barX}" y="${yBase}" width="${maxW}" height="12" rx="3" fill="#f1f5f9"/>
+          <rect x="${barX}" y="${yBase}" width="${wA.toFixed(1)}" height="12" rx="3" fill="#16a34a"/>
+          <text x="${barX + maxW + 8}" y="${yBase + 10}" font-size="11" font-weight="700" fill="#166534">${(row.a * 100).toFixed(1)}%</text>
+          <rect x="${barX}" y="${yBase + 15}" width="${maxW}" height="12" rx="3" fill="#f1f5f9"/>
+          <rect x="${barX}" y="${yBase + 15}" width="${wB.toFixed(1)}" height="12" rx="3" fill="#dc2626"/>
+          <text x="${barX + maxW + 8}" y="${yBase + 25}" font-size="11" font-weight="700" fill="#991b1b">${(row.b * 100).toFixed(1)}%</text>
+        `;
+      });
+      svg.innerHTML = html;
+    }
+
+    function renderTemporalSvg(td) {
+      const svg = document.getElementById("temporal-svg");
+      if (!td || !td.models) return;
+      const order = ["hybrid_vn_char_lr", "char_ngram_lr", "random_forest", "decision_tree"];
+      const entries = order.filter((k) => td.models[k]).map((k) => ({ key: k, m: td.models[k] }));
+      let html = `
+        <rect x="0" y="0" width="760" height="190" fill="#ffffff"/>
+        <text x="16" y="20" font-size="12" font-weight="700" fill="#0f172a">Điểm tổng hợp khi chấm các trang web mới xuất hiện ở tương lai (%)</text>
+      `;
+      entries.forEach((item, idx) => {
+        const y = 42 + idx * 36;
+        const barX = 275;
+        const maxW = 415;
+        const score = Number(item.m.f1_phishing || 0);
+        const w = Math.max(4, score * maxW);
+        const isBest = item.key === "hybrid_vn_char_lr";
+        const fill = isBest ? "#1d4ed8" : (score >= 0.75 ? "#0284c7" : "#94a3b8");
+        html += `
+          <text x="16" y="${y + 15}" font-size="12" font-weight="${isBest ? "700" : "600"}" fill="#1e293b">${escapeHtml(MODEL_LABELS_VI[item.key] || item.key)}</text>
+          <rect x="${barX}" y="${y}" width="${maxW}" height="20" rx="6" fill="#f1f5f9"/>
+          <rect x="${barX}" y="${y}" width="${w.toFixed(1)}" height="20" rx="6" fill="${fill}"/>
+          <text x="${barX + maxW + 10}" y="${y + 15}" font-size="12" font-weight="700" fill="${isBest ? "#1d4ed8" : "#334155"}">${(score * 100).toFixed(1)}%</text>
+        `;
+      });
+      svg.innerHTML = html;
+    }
+
+    async function loadOverview() {
+      const res = await fetch("/api/lab/overview");
+      const data = await res.json();
+      state.overview = data;
+
+      const ds = data.dataset || {};
+      const bias = data.bias_audit || {};
+      document.getElementById("step1-kpis").innerHTML = [
+        makeKpiCard("Số đường link để AI học", Number(ds.train_total || 0).toLocaleString("vi-VN"), `Từ ${Number(ds.train_unique_domains || 0).toLocaleString("vi-VN")} trang web khác nhau`, "highlight"),
+        makeKpiCard("Đề thi Việt Nam riêng", Number(ds.vn_eval_total || 0).toLocaleString("vi-VN"), `${ds.domain_overlap_train_vn || 0} trang web trùng với lúc học`, "good"),
+        makeKpiCard("Độ chênh lệch khóa HTTPS", fmtPct(bias.https_rate_gap), `Càng thấp càng tránh học vẹt (đã loại ${ds.duplicates_removed || 0} link trùng)`)
+      ].join("");
+
+      renderBiasSvg(bias, data.phiusiil_reference || {});
+
+      document.getElementById("sources-tbody").innerHTML = (data.sources || []).map((s) => (
+        `<tr><td><strong>${escapeHtml(humanizeSource(s.source))}</strong></td><td>${s.benign}</td><td>${s.phishing}</td><td><strong>${s.total}</strong></td></tr>`
+      )).join("");
+      document.getElementById("years-tbody").innerHTML = (data.years || []).map((y) => (
+        `<tr><td><strong>${escapeHtml(y.year)}</strong></td><td>${y.benign}</td><td>${y.phishing}</td><td><strong>${y.total}</strong></td></tr>`
+      )).join("");
+
+      const prov = data.provenance || {};
+      if (prov.dataset_sha256) {
+        const provDet = document.getElementById("provenance-details");
+        provDet.hidden = false;
+        const filesHtml = (prov.input_files || []).map((f) => (
+          `<li><code>${escapeHtml(f.file)}</code> — ${f.valid_rows} dòng (mã kiểm tra: <code>${escapeHtml((f.sha256 || "").slice(0, 16))}…</code>)</li>`
+        )).join("");
+        document.getElementById("provenance-body").innerHTML = `
+          <p>Mã xác thực tệp học (SHA-256): <code>${escapeHtml(prov.dataset_sha256)}</code></p>
+          <p>Mã xác thực tệp thi Việt Nam: <code>${escapeHtml(prov.vn_eval_sha256 || "—")}</code></p>
+          <ul>${filesHtml}</ul>
+        `;
+      }
+
+      const td = data.temporal_drift;
+      if (td && td.models) {
+        document.getElementById("temporal-summary-note").textContent =
+          `Thử nghiệm trên ${Number(td.train_rows).toLocaleString("vi-VN")} link cũ (≤ ${td.cutoff_year}) và ${Number(td.test_rows).toLocaleString("vi-VN")} link mới (> ${td.cutoff_year}, thuộc ${Number(td.test_unique_domains).toLocaleString("vi-VN")} trang web chưa từng gặp).`;
+        renderTemporalSvg(td);
+        document.getElementById("step6-temporal-tbody").innerHTML = Object.entries(td.models).map(([k, m]) => (
+          `<tr>
+            <td><strong>${escapeHtml(MODEL_LABELS_VI[k] || k)}</strong></td>
+            <td><strong>${fmtScorePct(m.f1_phishing)}</strong></td>
+            <td>${fmtScorePct(m.precision_phishing)}</td>
+            <td>${fmtScorePct(m.recall_phishing)}</td>
+          </tr>`
+        )).join("");
+      }
+
+      const adv = data.adversarial_suite || {};
+      document.getElementById("step6-adv-grid").innerHTML = (adv.cases || []).map((c) => {
+        const passed = Number(c.predictions && c.predictions.hybrid_vn_char_lr) === Number(c.expected_label);
+        const badgeCls = passed ? "badge-low" : "badge-high";
+        const plainTitle = PLAIN_ADV_SCENARIOS[c.scenario] || c.scenario;
+        return `
+          <div class="stress-card">
+            <div style="display:flex; justify-content:space-between; gap:8px; align-items:center;">
+              <strong>${escapeHtml(plainTitle)}</strong>
+              <span class="badge ${badgeCls}">${passed ? "ĐÃ CHẶN" : "BỊ LỌT"}</span>
+            </div>
+            <div class="stress-url">${escapeHtml(c.defanged_url)}</div>
+          </div>
+        `;
+      }).join("");
+    }
+
+    async function loadDatasetSamples(resetOffset = false) {
+      if (resetOffset) state.sampleOffset = 0;
+      const dataset = document.getElementById("filter-dataset").value;
+      const source = document.getElementById("filter-source").value;
+      const label = document.getElementById("filter-label").value;
+      const params = new URLSearchParams({
+        dataset,
+        source,
+        label,
+        limit: String(state.sampleLimit),
+        offset: String(state.sampleOffset)
+      });
+      const res = await fetch(`/api/lab/dataset-sample?${params.toString()}`);
+      const data = await res.json();
+      state.sampleTotal = data.total_matched || 0;
+
+      const sourceSel = document.getElementById("filter-source");
+      const currentVal = sourceSel.value;
+      sourceSel.innerHTML = '<option value="all">Tất cả nguồn</option>' +
+        (data.available_sources || []).map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(humanizeSource(s))}</option>`).join("");
+      if ([...sourceSel.options].some((o) => o.value === currentVal)) {
+        sourceSel.value = currentVal;
+      }
+
+      document.getElementById("sample-tbody").innerHTML = (data.rows || []).map((r) => `
+        <tr>
+          <td class="mono-cell">${escapeHtml(r.defanged_url)}</td>
+          <td><span class="badge ${r.label === 1 ? "badge-high" : "badge-low"}">${r.label === 1 ? "Lừa đảo" : "An toàn"}</span></td>
+          <td>${escapeHtml(humanizeSource(r.source))}</td>
+          <td>${r.uses_https ? "Có" : "Không"}</td>
+        </tr>
+      `).join("") || '<tr><td colspan="4" class="muted">Không có đường link nào khớp bộ lọc.</td></tr>';
+
+      const fromRow = state.sampleTotal === 0 ? 0 : state.sampleOffset + 1;
+      const toRow = Math.min(state.sampleTotal, state.sampleOffset + (data.rows || []).length);
+      document.getElementById("sample-pager-info").textContent = `Đang xem ${fromRow}–${toRow} trên tổng ${state.sampleTotal.toLocaleString("vi-VN")} mẫu`;
+      document.getElementById("sample-prev-btn").disabled = state.sampleOffset <= 0;
+      document.getElementById("sample-next-btn").disabled = toRow >= state.sampleTotal;
+    }
+
+    document.getElementById("filter-dataset").addEventListener("change", () => {
+      document.getElementById("filter-source").value = "all";
+      loadDatasetSamples(true);
+    });
+    document.getElementById("filter-source").addEventListener("change", () => loadDatasetSamples(true));
+    document.getElementById("filter-label").addEventListener("change", () => loadDatasetSamples(true));
+    document.getElementById("refresh-samples-btn").addEventListener("click", () => {
+      if (state.sampleOffset + state.sampleLimit < state.sampleTotal) {
+        state.sampleOffset += state.sampleLimit;
+      } else {
+        state.sampleOffset = 0;
+      }
+      loadDatasetSamples(false);
+    });
+    document.getElementById("sample-prev-btn").addEventListener("click", () => {
+      state.sampleOffset = Math.max(0, state.sampleOffset - state.sampleLimit);
+      loadDatasetSamples(false);
+    });
+    document.getElementById("sample-next-btn").addEventListener("click", () => {
+      if (state.sampleOffset + state.sampleLimit < state.sampleTotal) {
+        state.sampleOffset += state.sampleLimit;
+        loadDatasetSamples(false);
+      }
+    });
+
+    // STEP 2: LIVE SPLIT DEMO + VISUAL FLOW SVG
+    function renderSplitFlowSvg(data) {
+      const svg = document.getElementById("split-flow-svg");
+      const rs = data.random_split || {};
+      const examples = (rs.top_leaked_examples || []).slice(0, 3);
+      const exNames = examples.map((x) => `${x.domain} (${x.train_count}↑ / ${x.test_count}↓)`).join(" · ");
+
+      svg.innerHTML = `
+        <rect x="0" y="0" width="760" height="210" fill="#ffffff"/>
+        <!-- Lane 1: Leaky random split -->
+        <rect x="12" y="10" width="736" height="90" rx="10" fill="#fef2f2" stroke="#fecaca"/>
+        <text x="26" y="31" font-size="12" font-weight="700" fill="#991b1b">Cách 1 · Chia bừa 80/20 (Mã ${data.seed}) — ${rs.leaked_domains} trang web bị cắt đôi sang cả 2 bên</text>
+        <rect x="26" y="42" width="235" height="44" rx="8" fill="#ffffff" stroke="#fca5a5"/>
+        <text x="36" y="61" font-size="11" font-weight="700" fill="#7f1d1d">Link cùng 1 trang web</text>
+        <text x="36" y="77" font-size="10" fill="#991b1b">${escapeHtml(examples[0] ? examples[0].domain : "example.com")} (${examples[0] ? examples[0].train_count + examples[0].test_count : 100} link)</text>
+        <path d="M 261 55 C 325 55, 345 48, 420 48" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
+        <path d="M 261 73 C 325 73, 345 78, 420 78" fill="none" stroke="#dc2626" stroke-width="2" stroke-dasharray="5,3"/>
+        <rect x="420" y="38" width="145" height="24" rx="6" fill="#fee2e2" stroke="#fca5a5"/>
+        <text x="492" y="54" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">Vào phần học (${examples[0] ? examples[0].train_count : "80%"})</text>
+        <rect x="420" y="66" width="145" height="24" rx="6" fill="#fee2e2" stroke="#dc2626"/>
+        <text x="492" y="82" text-anchor="middle" font-size="11" font-weight="700" fill="#991b1b">Lọt sang đề thi (${examples[0] ? examples[0].test_count : "20%"})!</text>
+        <text x="580" y="68" font-size="12" font-weight="700" fill="#b91c1c">${rs.leaked_test_pct}% đề thi bị lộ</text>
+
+        <!-- Lane 2: Safe grouped split -->
+        <rect x="12" y="110" width="736" height="90" rx="10" fill="#ecfdf5" stroke="#a7f3d0"/>
+        <text x="26" y="131" font-size="12" font-weight="700" fill="#166534">Cách 2 · Gom gọn từng trang web — 0 trang bị cắt đôi (Công bằng 100%)</text>
+        <rect x="26" y="142" width="235" height="44" rx="8" fill="#ffffff" stroke="#86efac"/>
+        <text x="36" y="161" font-size="11" font-weight="700" fill="#14532d">Toàn bộ link cùng 1 trang</text>
+        <text x="36" y="177" font-size="10" fill="#166534">Giữ nguyên khối không tách rời</text>
+        <path d="M 261 155 L 420 155" fill="none" stroke="#16a34a" stroke-width="2.5"/>
+        <rect x="420" y="142" width="145" height="24" rx="6" fill="#dcfce7" stroke="#86efac"/>
+        <text x="492" y="158" text-anchor="middle" font-size="11" font-weight="700" fill="#166534">Chỉ vào 1 bên duy nhất</text>
+        <rect x="420" y="170" width="145" height="22" rx="6" fill="#ffffff" stroke="#86efac"/>
+        <text x="492" y="185" text-anchor="middle" font-size="11" font-weight="600" fill="#047857">Đề thi: toàn trang web mới</text>
+        <text x="580" y="168" font-size="12" font-weight="700" fill="#166534">0% đề thi bị lộ</text>
+        ${exNames ? `<text x="26" y="206" font-size="10" fill="#64748b">Ví dụ lọt đề (Cách 1): ${escapeHtml(exNames)}</text>` : ""}
+      `;
+    }
+
+    async function runSplitDemo(advanceSeed = false) {
+      const seedInput = document.getElementById("split-seed-input");
+      if (advanceSeed) {
+        seedInput.value = String((Number(seedInput.value || 42) + 7) % 1000);
+      }
+      const seed = Number(seedInput.value || 42);
+      const res = await fetch("/api/lab/split-demo", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ seed })
+      });
+      const data = await res.json();
+      state.splitLoaded = true;
+      document.getElementById("split-demo-result").hidden = false;
+      renderSplitFlowSvg(data);
+
+      const rs = data.random_split;
+      const gs = data.group_split;
+      document.getElementById("rand-split-summary").textContent =
+        `Phần học: ${rs.train_rows.toLocaleString("vi-VN")} link · Đề thi: ${rs.test_rows.toLocaleString("vi-VN")} link`;
+      document.getElementById("rand-split-kpi").innerHTML = [
+        makeKpiCard("Số trang web bị lọt sang đề thi", rs.leaked_domains.toLocaleString("vi-VN"), "Xuất hiện ở cả phần học lẫn phần thi", "danger"),
+        makeKpiCard("Số câu hỏi thi bị lộ", `${rs.leaked_test_rows.toLocaleString("vi-VN")} (${rs.leaked_test_pct}%)`, "Dễ khiến điểm thi cao giả tạo", "danger")
+      ].join("");
+
+      document.getElementById("grp-split-summary").textContent =
+        `Phần học: ${gs.train_rows.toLocaleString("vi-VN")} link · Đề thi: ${gs.test_rows.toLocaleString("vi-VN")} link`;
+      document.getElementById("grp-split-kpi").innerHTML = [
+        makeKpiCard("Số trang web bị lọt sang đề thi", String(gs.leaked_domains), "Mỗi trang web chỉ nằm gọn 1 bên", "good"),
+        makeKpiCard("Số câu hỏi thi bị lộ", "0 (0%)", "Kết quả thi thử phản ánh đúng thực lực", "good")
+      ].join("");
+
+      document.getElementById("leaked-domains-tbody").innerHTML = (rs.top_leaked_examples || []).map((item) => (
+        `<tr><td><code>${escapeHtml(item.domain)}</code></td><td>${item.train_count} link</td><td><strong>${item.test_count} link bị lọt</strong></td></tr>`
+      )).join("") || '<tr><td colspan="3">Không có trang nào bị lọt đề.</td></tr>';
+    }
+    document.getElementById("run-split-demo-btn").addEventListener("click", () => runSplitDemo(true));
+
+    // STEP 3: LIVE TYPING FEATURE INSPECTOR
+    async function inspectFeatures() {
+      const url = document.getElementById("feat-url-input").value.trim();
+      const msgEl = document.getElementById("feat-inspect-msg");
+      msgEl.textContent = "";
+      if (!url) return;
+      const res = await fetch("/api/lab/feature-inspect", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ url })
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        msgEl.textContent = data.error || "Không thể đọc đường link này.";
+        return;
+      }
+      state.featLoaded = true;
+      document.getElementById("feat-inspect-result").hidden = false;
+
+      const a = data.anatomy || {};
+      const statusCls = { safe: "anatomy-safe", warn: "anatomy-warn", danger: "anatomy-danger", neutral: "anatomy-neutral" };
+      const segs = [
+        { k: "Giao thức", v: a.scheme, s: a.scheme_status },
+        { k: "Phần phụ đứng trước", v: a.subdomain || "(không có)", s: a.subdomain_status },
+        { k: "Tên miền chính", v: a.registered_domain, s: a.registered_domain_status },
+        { k: "Phần đuôi phía sau", v: (a.path || "/") + (a.query ? "?" + a.query : ""), s: a.path_query_status }
+      ];
+      let pillsHtml = segs.map((seg) => (
+        `<div class="anatomy-seg ${statusCls[seg.s] || "anatomy-neutral"}"><small>${escapeHtml(seg.k)}</small><span>${escapeHtml(seg.v)}</span></div>`
+      )).join("");
+      if (a.has_homoglyph) {
+        pillsHtml += `<span class="anatomy-alert-pill">Cảnh báo: Pha chữ cái nước ngoài giống hệt để giả mạo</span>`;
+      }
+      if (a.is_idn) {
+        pillsHtml += `<span class="anatomy-idn-pill">Dạng mã ẩn quốc tế: ${escapeHtml(a.ascii_host)}</span>`;
+      }
+      document.getElementById("feat-anatomy-pills").innerHTML = pillsHtml;
+
+      const allItems = [...(data.base_16 || []), ...(data.vn_8 || [])];
+      const highlightCandidates = allItems.filter((f) => {
+        if (f.name === "uses_https" || f.name === "is_vn_official_tld") return f.value > 0;
+        if (["host_is_ip", "has_punycode", "has_suspicious_word", "uses_shortener", "has_unusual_port", "has_vn_suspicious_word", "brand_in_host_wrong_domain", "brand_in_path_with_action", "fake_gov_edu_pattern"].includes(f.name)) {
+          return f.value > 0;
+        }
+        if (f.name === "brand_typosquat_similarity") return f.value >= 0.75;
+        if (f.name === "at_sign_count") return f.value > 0;
+        return false;
+      });
+      document.getElementById("feat-active-highlights").innerHTML = highlightCandidates.length
+        ? highlightCandidates.map((f) => {
+            const safe = f.name === "uses_https" || f.name === "is_vn_official_tld";
+            return `<span class="hl-pill ${safe ? "hl-pill-safe" : "hl-pill-risk"}">${escapeHtml(PLAIN_FEATURE_LABELS[f.name] || f.label_vi)}</span>`;
+          }).join("")
+        : '<span class="hl-pill">Không có dấu hiệu nhị phân bất thường nổi bật</span>';
+
+      const renderFeatList = (items) => items.map((f) => {
+        const isOfficial = f.name === "is_vn_official_tld" || f.name === "uses_https";
+        const cls = f.value > 0 ? (isOfficial ? "feat-row feat-row-safe" : "feat-row feat-row-active") : "feat-row";
+        const label = PLAIN_FEATURE_LABELS[f.name] || f.label_vi;
+        return `<div class="${cls}"><span>${escapeHtml(label)}</span><span class="feat-val-pill">${escapeHtml(f.value)}</span></div>`;
+      }).join("");
+      document.getElementById("feat-base-list").innerHTML = renderFeatList(data.base_16 || []);
+      document.getElementById("feat-vn-list").innerHTML = renderFeatList(data.vn_8 || []);
+
+      document.getElementById("feat-stripped-text").textContent =
+        `Đoạn chữ đưa vào cắt mảnh (đã bỏ http/https): "${data.scheme_stripped_text}"`;
+      document.getElementById("feat-ngrams-box").innerHTML = (data.char_ngrams_preview || []).slice(0, 14).map((tok) => (
+        `<span class="ngram-chip" style="background:#eff6ff; border-color:#bfdbfe; color:#1e40af;">${escapeHtml(tok)}</span>`
+      )).join("");
+    }
+    let featTypeTimer = null;
+    document.getElementById("feat-url-input").addEventListener("input", () => {
+      clearTimeout(featTypeTimer);
+      featTypeTimer = setTimeout(inspectFeatures, 250);
+    });
+    document.getElementById("inspect-feat-btn").addEventListener("click", inspectFeatures);
+    document.querySelectorAll(".feat-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.getElementById("feat-url-input").value = btn.dataset.url;
+        inspectFeatures();
+      });
+    });
+
+    // STEP 4: LIVE HANDS-ON TRAINING + AUTO-RUN PRESETS + BAR SVG
+    function syncHyperparamControls() {
+      const m = document.getElementById("sb-model").value;
+      const isTree = m === "decision_tree" || m === "random_forest";
+      document.getElementById("ctrl-c-wrap").hidden = isTree;
+      document.getElementById("ctrl-depth-wrap").hidden = !isTree;
+    }
+    document.getElementById("sb-model").addEventListener("change", syncHyperparamControls);
+    document.getElementById("sb-c").addEventListener("input", (e) => {
+      document.getElementById("sb-c-val").textContent = Number(e.target.value).toFixed(1);
+    });
+    document.getElementById("sb-depth").addEventListener("input", (e) => {
+      document.getElementById("sb-depth-val").textContent = e.target.value;
+    });
+    document.getElementById("sb-alpha").addEventListener("input", (e) => {
+      document.getElementById("sb-alpha-val").textContent = `${e.target.value}%`;
+    });
+
+    function renderSandboxBarsSvg(r) {
+      const svg = document.getElementById("sandbox-bars-svg");
+      const tr = Number((r.train_metrics && r.train_metrics.f1) || 0);
+      const val = Number((r.val_metrics && r.val_metrics.f1) || 0);
+      const vn = Number((r.vn_eval_metrics && r.vn_eval_metrics.f1) || 0);
+      const bars = [
+        { label: "Điểm trên bài đã học", v: tr, col: "#64748b" },
+        { label: "Điểm trên đề thi thử", v: val, col: "#2563eb" },
+        { label: "Điểm trên link VN mới (thật)", v: vn, col: "#16a34a" }
+      ];
+      let html = `<rect x="0" y="0" width="760" height="145" fill="#ffffff"/><text x="16" y="20" font-size="12" font-weight="700" fill="#0f172a">So sánh điểm số thực tế (%)</text>`;
+      bars.forEach((b, i) => {
+        const y = 36 + i * 34;
+        const x = 235;
+        const maxW = 455;
+        const w = Math.max(4, b.v * maxW);
+        html += `
+          <text x="16" y="${y + 15}" font-size="12" font-weight="600" fill="#1e293b">${escapeHtml(b.label)}</text>
+          <rect x="${x}" y="${y}" width="${maxW}" height="20" rx="6" fill="#f1f5f9"/>
+          <rect x="${x}" y="${y}" width="${w.toFixed(1)}" height="20" rx="6" fill="${b.col}"/>
+          <text x="${x + maxW + 10}" y="${y + 15}" font-size="12" font-weight="700" fill="#0f172a">${(b.v * 100).toFixed(1)}%</text>
+        `;
+      });
+      svg.innerHTML = html;
+    }
+
+    function renderJobProgress(prefix, job) {
+      document.getElementById(`${prefix}-progress-pct`).textContent = `${job.progress_pct}%`;
+      document.getElementById(`${prefix}-progress-bar`).style.width = `${job.progress_pct}%`;
+      document.getElementById(`${prefix}-stage-pills`).innerHTML = (job.stages || []).map((st) => {
+        const cls = st.status === "done" ? "stage-pill done" : (st.status === "running" ? "stage-pill running" : "stage-pill");
+        return `<span class="${cls}">${escapeHtml(st.name)}</span>`;
+      }).join("");
+      const logEl = document.getElementById(`${prefix}-logs`);
+      logEl.innerHTML = (job.logs || []).map((l) => `<div>${escapeHtml(l)}</div>`).join("");
+      logEl.scrollTop = logEl.scrollHeight;
+    }
+
+    function renderSandboxResult(job) {
+      const r = job.result;
+      const cfg = r.config;
+      document.getElementById("sandbox-results-wrap").hidden = false;
+      document.getElementById("sandbox-predict-wrap").hidden = false;
+      document.getElementById("sandbox-history-wrap").hidden = false;
+
+      const leakBanner = document.getElementById("sandbox-leak-banner");
+      if (r.leaked_domains > 0) {
+        leakBanner.hidden = false;
+        leakBanner.innerHTML = `<strong>Chú ý — Đề thi bị lộ:</strong> Cách chia ngẫu nhiên đã làm lọt <strong>${r.leaked_domains}</strong> trang web từ lúc học sang lúc thi! Vì vậy điểm trên đề thi thử (${fmtScorePct(r.val_metrics.f1)}) cao giả tạo hơn so với lúc gặp link Việt Nam hoàn toàn mới (${r.vn_eval_metrics ? fmtScorePct(r.vn_eval_metrics.f1) : "—"}).`;
+      } else {
+        leakBanner.hidden = true;
+      }
+
+      const takeaway = document.getElementById("sandbox-takeaway");
+      const vnF1 = r.vn_eval_metrics ? r.vn_eval_metrics.f1 : null;
+      const gap = vnF1 !== null ? (r.train_metrics.f1 - vnF1) : 0;
+      if (r.leaked_domains > 0) {
+        takeaway.innerHTML = `<strong>Bài học rút ra:</strong> AI đạt cao trên bài đã học (${fmtScorePct(r.train_metrics.f1)}) và đề thi bị lộ (${fmtScorePct(r.val_metrics.f1)}), nhưng khi ra gặp link Việt Nam mới hoàn toàn thì tụt xuống <strong>${fmtScorePct(vnF1)}</strong> — bằng chứng của việc "học tủ / lọt đề".`;
+      } else if (cfg.feature_set === "base_16") {
+        takeaway.innerHTML = `<strong>Bài học rút ra:</strong> Khi bỏ 8 dấu hiệu tiếng Việt, AI giữ được điểm trên link quốc tế nhưng yếu đi khi gặp trang giả mạo thương hiệu Việt (${vnF1 !== null ? fmtScorePct(vnF1) : "—"}). Hãy thử lại Cách chuẩn 24 dấu hiệu để so sánh ngay bên dưới!`;
+      } else if (gap > 0.06) {
+        takeaway.innerHTML = `<strong>Bài học rút ra:</strong> Khoảng cách giữa bài học (${fmtScorePct(r.train_metrics.f1)}) và đề Việt Nam mới (${fmtScorePct(vnF1)}) còn hơi rộng — cấu hình này có xu hướng nhớ chi tiết bài cũ.`;
+      } else {
+        takeaway.innerHTML = `<strong>Bài học rút ra:</strong> Mô hình giữ phong độ cân bằng rất tốt từ lúc học (${fmtScorePct(r.train_metrics.f1)}) đến đề thi thử (${fmtScorePct(r.val_metrics.f1)}) và link Việt Nam mới (${fmtScorePct(vnF1)}) với <strong>0 trang web bị lọt đề</strong>.`;
+      }
+
+      renderSandboxBarsSvg(r);
+
+      document.getElementById("sandbox-metrics-kpis").innerHTML = [
+        makeKpiCard("Điểm trên bài đã học", fmtScorePct(r.train_metrics.f1), "Nếu sát 100% mà điểm thi tụt → AI đang học vẹt"),
+        makeKpiCard("Điểm trên đề thi thử", fmtScorePct(r.val_metrics.f1), `Độ chính xác xếp hạng: ${fmtScorePct(r.val_metrics.pr_auc)}`, "highlight"),
+        makeKpiCard("Điểm trên link VN mới", r.vn_eval_metrics ? fmtScorePct(r.vn_eval_metrics.f1) : "—", r.vn_eval_metrics ? `Độ tin khi báo xấu: ${fmtScorePct(r.vn_eval_metrics.precision)}` : "", "good"),
+        makeKpiCard("Hai ngưỡng an toàn", `${fmtPct(r.conformal.tau_low)} – ${fmtPct(r.conformal.tau_high)}`, `AI tự chốt ${fmtPct(r.conformal.coverage_rate)} trường hợp`)
+      ].join("");
+
+      const cm = r.val_metrics.confusion_matrix || [[0, 0], [0, 0]];
+      document.getElementById("sandbox-cm").innerHTML = `
+        <div class="cm-grid">
+          <div></div><div class="cm-hdr">Máy đoán: An toàn</div><div class="cm-hdr">Máy đoán: Lừa đảo</div>
+          <div class="cm-hdr">Thật: An toàn</div>
+          <div class="cm-cell cm-tn">Đoán đúng an toàn<br>${cm[0][0]}</div>
+          <div class="cm-cell cm-fp">Báo nhầm<br>${cm[0][1]}</div>
+          <div class="cm-hdr">Thật: Lừa đảo</div>
+          <div class="cm-cell cm-fn">Bị lọt lưới<br>${cm[1][0]}</div>
+          <div class="cm-cell cm-tp">Chặn đúng<br>${cm[1][1]}</div>
+        </div>
+      `;
+
+      document.getElementById("sandbox-top-feats").innerHTML = (r.top_features || []).map((f) => {
+        const cls = f.direction === "risk" ? "feat-row feat-row-active" : (f.direction === "safe" ? "feat-row feat-row-safe" : "feat-row");
+        const label = PLAIN_FEATURE_LABELS[f.feature] || f.label_vi;
+        const badge = f.direction === "risk" ? "Đẩy về Lừa đảo" : (f.direction === "safe" ? "Kéo về An toàn" : "Ảnh hưởng");
+        return `<div class="${cls}"><span>${escapeHtml(label)}</span><span class="feat-val-pill">${escapeHtml(badge)} (${Number(f.score).toFixed(2)})</span></div>`;
+      }).join("");
+
+      state.experimentHistory.push({
+        idx: state.experimentHistory.length + 1,
+        model: MODEL_LABELS_VI[cfg.model_type] || cfg.model_type,
+        feat: cfg.feature_set === "full_24" ? "24 (Có VN)" : "16 (Bỏ VN)",
+        split: cfg.split_strategy === "group_etld1" ? "Gọn theo trang" : "Chia bừa",
+        leaked: r.leaked_domains,
+        trainF1: fmtScorePct(r.train_metrics.f1),
+        valF1: fmtScorePct(r.val_metrics.f1),
+        vnF1: r.vn_eval_metrics ? fmtScorePct(r.vn_eval_metrics.f1) : "—",
+        sec: `${(r.total_ms / 1000).toFixed(1)} giây`
+      });
+
+      document.getElementById("sandbox-history-tbody").innerHTML = state.experimentHistory.map((h) => `
+        <tr>
+          <td>#${h.idx}</td>
+          <td><strong>${escapeHtml(h.model)}</strong></td>
+          <td>${escapeHtml(h.feat)}</td>
+          <td>${escapeHtml(h.split)}</td>
+          <td>${h.leaked > 0 ? `<span class="badge badge-high">${h.leaked} lọt đề</span>` : `<span class="badge badge-low">0</span>`}</td>
+          <td>${h.trainF1}</td>
+          <td><strong>${h.valF1}</strong></td>
+          <td><strong>${h.vnF1}</strong></td>
+          <td>${h.sec}</td>
+        </tr>
+      `).join("");
+
+      state.conformalLoaded = false;
+    }
+
+    async function pollJob(jobId, prefix, onComplete, btnEl) {
+      if (state.pollTimers[prefix]) clearInterval(state.pollTimers[prefix]);
+      const tick = async () => {
+        const res = await fetch(`/api/lab/job/${jobId}`);
+        const job = await res.json();
+        renderJobProgress(prefix, job);
+        if (job.status === "done") {
+          clearInterval(state.pollTimers[prefix]);
+          if (btnEl) btnEl.disabled = false;
+          document.getElementById(`${prefix}-progress-title`).textContent = "Đã hoàn thành!";
+          if (onComplete) onComplete(job);
+        } else if (job.status === "error") {
+          clearInterval(state.pollTimers[prefix]);
+          if (btnEl) btnEl.disabled = false;
+          document.getElementById(`${prefix}-progress-title`).textContent = "Có lỗi khi chạy";
+        }
+      };
+      await tick();
+      state.pollTimers[prefix] = setInterval(tick, 250);
+    }
+
+    async function startSandboxTraining() {
+      const btn = document.getElementById("start-sandbox-btn");
+      if (btn.disabled) return;
+      const errEl = document.getElementById("sandbox-error");
+      errEl.textContent = "";
+      btn.disabled = true;
+
+      const payload = {
+        model_type: document.getElementById("sb-model").value,
+        feature_set: document.getElementById("sb-feat").value,
+        split_strategy: document.getElementById("sb-split").value,
+        C: Number(document.getElementById("sb-c").value),
+        max_depth: Number(document.getElementById("sb-depth").value),
+        alpha: Number(document.getElementById("sb-alpha").value) / 100.0
+      };
+      const res = await fetch("/api/lab/train-sandbox", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        errEl.textContent = data.error || "Không thể bắt đầu lúc này.";
+        btn.disabled = false;
+        return;
+      }
+      state.latestSandboxJobId = data.job_id;
+      document.getElementById("sandbox-progress-wrap").hidden = false;
+      document.getElementById("sandbox-progress-title").textContent = "Đang dạy AI trực tiếp…";
+      pollJob(data.job_id, "sandbox", renderSandboxResult, btn);
+    }
+
+    document.getElementById("start-sandbox-btn").addEventListener("click", startSandboxTraining);
+    document.querySelectorAll(".exp-preset").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".exp-preset").forEach((b) => b.classList.remove("sample-btn-active"));
+        btn.classList.add("sample-btn-active");
+        document.getElementById("sb-model").value = btn.dataset.model;
+        document.getElementById("sb-feat").value = btn.dataset.feat;
+        document.getElementById("sb-split").value = btn.dataset.split;
+        document.getElementById("sb-c").value = btn.dataset.c;
+        document.getElementById("sb-c-val").textContent = Number(btn.dataset.c).toFixed(1);
+        document.getElementById("sb-depth").value = btn.dataset.depth;
+        document.getElementById("sb-depth-val").textContent = btn.dataset.depth;
+        syncHyperparamControls();
+        startSandboxTraining();
+      });
+    });
+
+    document.getElementById("sb-predict-btn").addEventListener("click", async () => {
+      if (!state.latestSandboxJobId) return;
+      const url = document.getElementById("sb-test-url").value.trim();
+      const res = await fetch("/api/lab/sandbox-predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ job_id: state.latestSandboxJobId, url })
+      });
+      const data = await res.json();
+      const outEl = document.getElementById("sb-predict-out");
+      if (!res.ok) {
+        outEl.innerHTML = `<div class="callout-warn">${escapeHtml(data.error)}</div>`;
+        return;
+      }
+      const zoneVi = { high: "Nguy hiểm", abstain: "Cần xem lại", low: "An toàn" };
+      const sb = data.sandbox;
+      const pr = data.production;
+      outEl.innerHTML = [
+        makeKpiCard(
+          `AI bạn vừa dạy (${MODEL_LABELS_VI[sb.model_type] || sb.model_type})`,
+          fmtPct(sb.score),
+          `Kết luận: ${zoneVi[sb.zone] || sb.zone}`,
+          sb.zone === "high" ? "danger" : (sb.zone === "low" ? "good" : "")
+        ),
+        pr ? makeKpiCard(
+          "SafeLink VN bản chuẩn",
+          fmtPct(pr.score),
+          `Kết luận: ${zoneVi[pr.zone] || pr.zone}`,
+          pr.zone === "high" ? "danger" : (pr.zone === "low" ? "good" : "")
+        ) : ""
+      ].join("");
+    });
+
+    // STEP 5: CONFORMAL SLIDER + EXAMPLE PINS + DRAGGABLE DEMO SCORE
+    function updateDemoScoreVerdict(conf) {
+      const pct = Number(document.getElementById("demo-score-slider").value || 55);
+      document.getElementById("demo-score-label").textContent = `${pct}%`;
+      const p = pct / 100.0;
+      const vEl = document.getElementById("demo-score-verdict");
+      if (!conf) return p;
+      if (p >= conf.tau_high) {
+        vEl.textContent = "Nguy hiểm";
+        vEl.className = "badge badge-high";
+      } else if (p <= conf.tau_low) {
+        vEl.textContent = "An toàn";
+        vEl.className = "badge badge-low";
+      } else {
+        vEl.textContent = "Nhờ người xem lại";
+        vEl.className = "badge badge-medium";
+      }
+      return p;
+    }
+
+    function renderConformalSvg(conf, hist) {
+      const svg = document.getElementById("conformal-svg");
+      const padL = 44, padR = 20, padT = 28, padB = 60;
+      const W = 760 - padL - padR;
+      const H = 275 - padT - padB;
+      const xLow = padL + conf.tau_low * W;
+      const xHigh = padL + conf.tau_high * W;
+
+      const maxCount = Math.max(1, ...(hist.benign_counts || [1]), ...(hist.phish_counts || [1]));
+      const nBins = hist.n_bins || 20;
+      const binW = W / nBins;
+      const hasAbstain = conf.tau_high > conf.tau_low + 0.005;
+
+      let html = `
+        <rect x="0" y="0" width="760" height="275" fill="#ffffff"/>
+        <rect x="${padL}" y="${padT}" width="${Math.max(0, xLow - padL).toFixed(1)}" height="${H}" fill="#ecfdf5"/>
+        <rect x="${xLow.toFixed(1)}" y="${padT}" width="${Math.max(0, xHigh - xLow).toFixed(1)}" height="${H}" fill="#fffbeb"/>
+        <rect x="${xHigh.toFixed(1)}" y="${padT}" width="${Math.max(0, padL + W - xHigh).toFixed(1)}" height="${H}" fill="#fef2f2"/>
+        <text x="${(padL + xLow) / 2}" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">An toàn</text>
+        ${hasAbstain ? `<text x="${(xLow + xHigh) / 2}" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#b45309">Nhờ người xem lại</text>` : ""}
+        <text x="${(xHigh + padL + W) / 2}" y="18" text-anchor="middle" font-size="11" font-weight="700" fill="#b91c1c">Nguy hiểm</text>
+      `;
+
+      for (let i = 0; i < nBins; i++) {
+        const bx = padL + i * binW;
+        const bH = ((hist.benign_counts[i] || 0) / maxCount) * (H - 8);
+        const pH = ((hist.phish_counts[i] || 0) / maxCount) * (H - 8);
+        html += `<rect x="${(bx + 1).toFixed(1)}" y="${(padT + H - bH).toFixed(1)}" width="${(binW * 0.44).toFixed(1)}" height="${bH.toFixed(1)}" fill="#16a34a" opacity="0.8"/>`;
+        html += `<rect x="${(bx + binW * 0.48).toFixed(1)}" y="${(padT + H - pH).toFixed(1)}" width="${(binW * 0.44).toFixed(1)}" height="${pH.toFixed(1)}" fill="#dc2626" opacity="0.8"/>`;
+      }
+
+      const demoP = updateDemoScoreVerdict(conf);
+      const xDemo = padL + demoP * W;
+      const pins = [
+        { p: 0.003, label: "dichvucong.gov.vn (0.3%)", col: "#16a34a", anchor: "start" },
+        { p: 0.548, label: "giả chữ Nga (54.8%)", col: "#d97706", anchor: "middle" },
+        { p: 0.999, label: "v1etcombank-login.xyz (99.9%)", col: "#dc2626", anchor: "end" }
+      ];
+
+      html += `
+        <line x1="${xLow.toFixed(1)}" y1="${padT}" x2="${xLow.toFixed(1)}" y2="${padT + H}" stroke="#047857" stroke-width="2" stroke-dasharray="5,4"/>
+        <line x1="${xHigh.toFixed(1)}" y1="${padT}" x2="${xHigh.toFixed(1)}" y2="${padT + H}" stroke="#b91c1c" stroke-width="2" stroke-dasharray="5,4"/>
+        <line x1="${padL}" y1="${padT + H}" x2="${padL + W}" y2="${padT + H}" stroke="#475569" stroke-width="1"/>
+        <text x="${padL}" y="${padT + H + 17}" font-size="11" fill="#334155">0%</text>
+        ${hasAbstain
+          ? `<text x="${xLow.toFixed(1)}" y="${padT + H + 17}" text-anchor="middle" font-size="11" font-weight="700" fill="#047857">Mốc an toàn ${(conf.tau_low * 100).toFixed(1)}%</text>
+             <text x="${xHigh.toFixed(1)}" y="${padT + H + 17}" text-anchor="middle" font-size="11" font-weight="700" fill="#b91c1c">Mốc nguy hiểm ${(conf.tau_high * 100).toFixed(1)}%</text>`
+          : `<text x="${xLow.toFixed(1)}" y="${padT + H + 17}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">Ranh giới ${(conf.tau_low * 100).toFixed(1)}% (Không ngập ngừng)</text>`
+        }
+        <text x="${padL + W}" y="${padT + H + 17}" text-anchor="end" font-size="11" fill="#334155">100%</text>
+      `;
+
+      // Reference real link dots along baseline
+      pins.forEach((pin) => {
+        const px = padL + pin.p * W;
+        html += `<circle cx="${px.toFixed(1)}" cy="${padT + H}" r="4.5" fill="${pin.col}" stroke="#ffffff" stroke-width="1.5"/>`;
+        html += `<text x="${px.toFixed(1)}" y="${padT + H + 34}" text-anchor="${pin.anchor}" font-size="10" font-weight="600" fill="${pin.col}">${escapeHtml(pin.label)}</text>`;
+      });
+
+      // Live draggable pointer pin
+      html += `
+        <line x1="${xDemo.toFixed(1)}" y1="${padT}" x2="${xDemo.toFixed(1)}" y2="${padT + H}" stroke="#1d4ed8" stroke-width="2.5"/>
+        <circle cx="${xDemo.toFixed(1)}" cy="${padT + 10}" r="6" fill="#1d4ed8" stroke="#ffffff" stroke-width="2"/>
+        <text x="${xDemo.toFixed(1)}" y="${padT + H + 50}" text-anchor="middle" font-size="11" font-weight="700" fill="#1d4ed8">▲ Link bạn đang kéo: ${(demoP * 100).toFixed(0)}%</text>
+      `;
+
+      svg.innerHTML = html;
+    }
+
+    async function runConformalSweep() {
+      const alphaPct = Number(document.getElementById("conformal-alpha-slider").value || 5);
+      document.getElementById("conformal-alpha-label").textContent = `${alphaPct}% (Muốn AI chắc chắn ${100 - alphaPct}%)`;
+      const res = await fetch("/api/lab/conformal-sweep", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ alpha: alphaPct / 100.0, job_id: state.latestSandboxJobId })
+      });
+      const data = await res.json();
+      if (!res.ok) return;
+      state.conformalLoaded = true;
+      state.lastConformal = data.conformal;
+      state.lastHistogram = data.histogram;
+      const c = data.conformal;
+      document.getElementById("conformal-source-label").textContent = `Đang xem kết quả trên: ${data.source_label}`;
+      document.getElementById("conformal-kpis").innerHTML = [
+        makeKpiCard("Mốc An toàn", `≤ ${fmtPct(c.tau_low)}`, "Điểm thấp hơn mốc này → An toàn", "good"),
+        makeKpiCard("Mốc Nguy hiểm", `≥ ${fmtPct(c.tau_high)}`, "Điểm cao hơn mốc này → Nguy hiểm", "danger"),
+        makeKpiCard("Tỷ lệ AI tự kết luận", fmtPct(c.coverage_rate), `Nhờ người xem lại: ${fmtPct(c.abstain_rate)} · Đúng ${fmtScorePct(c.selective_f1)}`, "highlight")
+      ].join("");
+      renderConformalSvg(c, data.histogram);
+    }
+
+    let sweepTimer = null;
+    document.getElementById("conformal-alpha-slider").addEventListener("input", () => {
+      clearTimeout(sweepTimer);
+      sweepTimer = setTimeout(runConformalSweep, 80);
+    });
+    document.getElementById("demo-score-slider").addEventListener("input", () => {
+      if (state.lastConformal && state.lastHistogram) {
+        renderConformalSvg(state.lastConformal, state.lastHistogram);
+      }
+    });
+
+    // STEP 6: OFFICIAL FULL RETRAIN
+    document.getElementById("open-full-retrain-btn").addEventListener("click", () => {
+      document.getElementById("full-confirm-bar").hidden = false;
+    });
+    document.getElementById("cancel-full-retrain-btn").addEventListener("click", () => {
+      document.getElementById("full-confirm-bar").hidden = true;
+    });
+    document.getElementById("confirm-full-retrain-btn").addEventListener("click", async () => {
+      document.getElementById("full-confirm-bar").hidden = true;
+      const btn = document.getElementById("open-full-retrain-btn");
+      btn.disabled = true;
+      const res = await fetch("/api/lab/retrain-full", { method: "POST" });
+      const data = await res.json();
+      if (!res.ok) {
+        btn.disabled = false;
+        return;
+      }
+      document.getElementById("full-progress-wrap").hidden = false;
+      document.getElementById("full-progress-title").textContent = "Đang cập nhật mô hình chuẩn…";
+      pollJob(data.job_id, "full", () => {
+        loadOverview();
+      }, btn);
+    });
+
+    loadOverview();
+    loadDatasetSamples(true);
+  </script>
+</body>
+</html>
