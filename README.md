@@ -2,7 +2,7 @@
 
 **Đề tài:** SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL bằng 24 đặc trưng chuỗi ngữ cảnh Việt Nam và mô hình học máy lai (*Hybrid VN + Char N-gram TF-IDF*), minh bạch toàn phần theo cơ chế **Zero-Blackbox XAI** bằng tiếng Việt.
 
-**Trạng thái (v2.1):** Hoàn thiện đồng bộ mã nguồn cục bộ (`app.py`, `pipeline_lab.py`, `predict.py`, `docs/`, `extension/`), bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện/kiểm định + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), hiệu chuẩn **Split Conformal 95%**, đánh giá **Temporal Drift (`≤ 2022 → ≥ 2023`)**, bộ đối kháng **6/6 Adversarial Suite**, trang **Học cách tạo AI (Trực tiếp)** cho học sinh tại `/pipeline-lab`, và bộ kiểm thử tự động `pytest` (`7/7` đạt). Có thể chạy trực tiếp Web UI Zero-Blackbox cục bộ tại `http://127.0.0.1:5000`.
+**Trạng thái (v2.1):** Hoàn thiện đồng bộ mã nguồn cục bộ (`app.py`, `predict.py`, `docs/`, `extension/`), bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện/kiểm định + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), hiệu chuẩn **Split Conformal 95%**, đánh giá **Temporal Drift (`≤ 2022 → ≥ 2023`)**, bộ đối kháng **6/6 Adversarial Suite**, và bộ kiểm thử tự động `pytest` (`6/6` đạt). Có thể chạy trực tiếp Web UI Zero-Blackbox cục bộ tại `http://127.0.0.1:5000`.
 
 ---
 
@@ -18,16 +18,15 @@
    - Áp dụng **Class-Conditional Split Conformal Calibration (`α = 0,05`)**: đặt ngưỡng **An toàn** (`τ_low = 0,3695`), ngưỡng **Nguy cơ cao** (`τ_high = 0,6770`) và vùng **Bất định (`Abstain`)** ở giữa (độ phủ quyết định `89,3%`, đạt **`F1 = 0,9442`**, `Precision = 0,9452` trên các ca đã kết luận).
 3. **Xử lý trung thực liên kết rút gọn (`26` tên miền gốc + `2` host riêng `s.shopee.vn`, `shope.ee`):**
    - Tách riêng trạng thái **`CẦN KIỂM TRA THÊM` (`MEDIUM`) — Link rút gọn bị che tên miền đích** kèm gợi ý tự kiểm tra đích (thêm `+` sau link `bit.ly/...+`, dùng `unshorten.it` / `checkshorturl.com`), tránh báo nhầm `HIGH` mọi link rút gọn sạch; chỉ gắn **`HIGH`** nếu phần đuôi URL rút gọn chứa từ khóa lừa đảo/mạo danh rõ ràng.
-4. **5 chế độ làm việc + Phòng Lab Học Quy trình AI (`/pipeline-lab`):**
+4. **5 chế độ làm việc ngoại tuyến & tiện ích trình duyệt:**
    - **Phân tích 1 URL · Quét tin nhắn SMS/Zalo · Quét mã QR ngoại tuyến (Quishing via `BarcodeDetector`) · Phân tích nhiều URL · Minh bạch Mô hình & Đối chứng** (`Conformal`, `Temporal Drift`, `Adversarial Suite`, 4 biểu đồ PNG).
-   - **Trang `/pipeline-lab` (Học cách tạo AI trực tiếp):** Giao diện trực quan 6 bước dành cho học sinh THPT (mô phỏng chia tách chống rò rỉ, giải phẫu link tức thì khi gõ, tự dạy AI trực tiếp trên máy và kéo thanh trượt Conformal 3 vùng).
    - **Tiện ích trình duyệt ngoại tuyến (`extension/`):** Chuẩn Chrome/Edge/Cốc Cốc Manifest V3 (`permissions: []`), kiểm tra liên kết khi rê chuột ngay trong trình duyệt mà không gửi bất kỳ yêu cầu mạng nào.
 
 ---
 
 ## An toàn và phạm vi
 
-- **100% ngoại tuyến trong mã nguồn lõi:** Kiểm toán AST trên toàn bộ `7` mô-đun Python lõi (`app.py`, `pipeline_lab.py`, `predict.py`, `feature_extraction.py`, `models.py`, `prepare_dataset.py`, `train_model.py`) xác nhận **`0` import mạng**. Hệ thống không gửi yêu cầu HTTP/HTTPS, không phân giải DNS, không tải Public Suffix List qua mạng và không truy cập trang đích. Tiện ích trình duyệt (`extension/manifest.json`) dùng `permissions: []`.
+- **100% ngoại tuyến trong mã nguồn lõi:** Kiểm toán AST trên toàn bộ `6` mô-đun Python lõi (`app.py`, `predict.py`, `feature_extraction.py`, `models.py`, `prepare_dataset.py`, `train_model.py`) xác nhận **`0` import mạng**. Hệ thống không gửi yêu cầu HTTP/HTTPS, không phân giải DNS, không tải Public Suffix List qua mạng và không truy cập trang đích. Tiện ích trình duyệt (`extension/manifest.json`) dùng `permissions: []`.
 - **Giới hạn phân tích *URL-only*:** Nhãn “nguy cơ thấp theo cấu trúc chuỗi” **không chứng minh** trang web an toàn tuyệt đối vì phân tích chuỗi không nhìn thấy nội dung trang, chuyển hướng, tuổi tên miền hay chứng chỉ SSL thực tế.
 - **Bảo vệ dữ liệu đầu vào:** URL nhập vào không bị ghi log ứng dụng; các mẫu lỗi trong `reports/error_analysis.csv` đều được khử kích hoạt (`defang_url`, ví dụ `hxxps://...[.]...`).
 
@@ -37,8 +36,7 @@
 
 ```text
 SafeLinkVN/
-├── app.py                              Flask UI/API cục bộ (5 tab phân tích + blueprint Phòng Lab)
-├── pipeline_lab.py                     Blueprint Phòng Lab Học Quy trình AI 6 bước trực tiếp (0 import mạng)
+├── app.py                              Flask UI/API cục bộ (5 tab phân tích ngoại tuyến)
 ├── predict.py                          CLI chạy mô hình độc lập ngoại tuyến (không cần Flask)
 ├── feature_extraction.py               24 đặc trưng URL + ngữ cảnh VN, chống Homoglyph Cyrillic/Greek & giải phẫu URL
 ├── models.py                           RuleBasedURLClassifier, CharNgramURLClassifier, HybridURLClassifier (+ explain_zero_blackbox)
@@ -48,14 +46,10 @@ SafeLinkVN/
 ├── requirements.txt                    Danh sách thư viện Python cần thiết
 ├── Dockerfile                          Đóng gói container chạy Web UI + model.joblib (cổng 7860)
 ├── README.md                           Tài liệu tổng quan, cấu trúc, kết quả thực nghiệm & hướng dẫn chạy
-├── research_log_template.md            Mẫu nhật ký thực nghiệm nghiên cứu
-├── ai_use_template.md                  Mẫu kê khai sử dụng công cụ hỗ trợ nghiên cứu
 ├── templates/
-│   ├── index.html                      Giao diện Web tiếng Việt 5 tab (Zero-Blackbox XAI, QR Quishing & Đối chứng)
-│   └── pipeline_lab.html               Phòng Lab Học Quy trình AI 6 bước trực quan, trực tiếp cho học sinh THPT
+│   └── index.html                      Giao diện Web tiếng Việt 5 tab (Zero-Blackbox XAI, QR Quishing & Đối chứng)
 ├── static/
-│   ├── style.css                       Định dạng giao diện Web cục bộ (không phụ thuộc CDN ngoài)
-│   └── lab.css                         Định dạng sạch, thoáng cho Phòng Lab Học Quy trình AI
+│   └── style.css                       Định dạng giao diện Web cục bộ (không phụ thuộc CDN ngoài)
 ├── extension/                          Tiện ích Chrome/Edge/Cốc Cốc Manifest V3 ngoại tuyến (permissions: [])
 │   ├── manifest.json                   Cấu hình tiện ích không yêu cầu quyền mạng hay quyền đọc lịch sử
 │   ├── popup.html / popup.css / popup.js Hộp kiểm tra URL nhanh ngoại tuyến
@@ -87,7 +81,7 @@ SafeLinkVN/
 │       ├── ablation_vn_features.png    Đóng góp nhóm 24 đặc trưng Việt Nam (Ablation 16 → 24)
 │       └── confusion_matrix_comparison.png Ma trận nhầm lẫn trên các mô hình chính
 └── tests/
-    └── test_safelink.py                Bộ kiểm thử tự động pytest (7 nhóm kiểm thử đơn vị & tích hợp)
+    └── test_safelink.py                Bộ kiểm thử tự động pytest (6 nhóm kiểm thử đơn vị & tích hợp)
 ```
 
 ---
@@ -97,8 +91,6 @@ SafeLinkVN/
 | Tuyến đường (Endpoint) | Phương thức | Chức năng |
 | :--- | :---: | :--- |
 | `/` | `GET` | Giao diện Web 5 tab (`templates/index.html`) |
-| `/pipeline-lab` | `GET` | Giao diện Phòng Lab Học Quy trình AI 6 bước trực quan, trực tiếp (`templates/pipeline_lab.html`) |
-| `/api/lab/*` | `GET/POST` | API cục bộ cho mô phỏng chia rò rỉ, giải phẫu tức thì, huấn luyện Sandbox & quét Conformal |
 | `/model-info` | `GET` | Thông số bộ dữ liệu, số đặc trưng và tóm tắt hiệu năng 5-fold CV |
 | `/analyze` | `POST` | Phân tích 1 URL: trả về điểm DT/Surrogate/RF/Hybrid, giải phẫu URL, phương trình Zero-Blackbox, bảng 24 đặc trưng và dấu hiệu |
 | `/analyze-batch` | `POST` | Phân tích hàng loạt tối đa 20 URL |
@@ -150,7 +142,7 @@ Chi tiết SHA-256 từng tệp gốc và quy tắc chuẩn hóa được ghi đ
 
 ---
 
-## Hướng dẫn cài đặt & chạy cho học sinh (Windows / macOS)
+## Hướng dẫn cài đặt & chạy cục bộ (Windows / macOS)
 
 ### Bước 1: Cài Python (nhớ chọn PATH trên Windows) & mở thư mục dự án
 - Tải **Python 3.11 hoặc 3.12** tại `python.org` (Windows: **bắt buộc tick ô `Add python.exe to PATH`** ở màn hình đầu trước khi bấm *Install Now*).
@@ -165,11 +157,11 @@ Chi tiết SHA-256 từng tệp gốc và quy tắc chuẩn hóa được ghi đ
   ./.venv/bin/python -m pip install -r requirements.txt
   ```
 
-### Bước 2: Chạy Web Demo, Phòng Lab Học Quy trình AI & Tiện ích trình duyệt
+### Bước 2: Chạy Web Demo & Tiện ích trình duyệt
 - **Chạy Web Demo cục bộ (đã có sẵn `model.joblib`):**
   - **Windows:** `./.venv/Scripts/python.exe app.py`
   - **macOS / Linux:** `./.venv/bin/python app.py`
-  - Mở trình duyệt vào **`http://127.0.0.1:5000`** (Công cụ kiểm tra URL / SMS / QR) và **`http://127.0.0.1:5000/pipeline-lab`** (Phòng Lab 6 bước học cách tạo AI trực tiếp).
+  - Mở trình duyệt vào **`http://127.0.0.1:5000`**.
 - **Cài Tiện ích trình duyệt ngoại tuyến (Chrome / Microsoft Edge / Cốc Cốc):**
   1. Mở `chrome://extensions` (hoặc `edge://extensions`).
   2. Bật nút **Developer mode** (Chế độ dành cho nhà phát triển).

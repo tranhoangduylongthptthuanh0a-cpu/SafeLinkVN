@@ -18,7 +18,6 @@ from feature_extraction import (
     inspect_url_anatomy,
 )
 import models as _custom_models  # noqa: F401  # Ensures custom estimators resolve under joblib.load
-from pipeline_lab import lab_bp
 
 
 ROOT = Path(__file__).resolve().parent
@@ -36,7 +35,6 @@ app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 32 * 1024
 app.config["MODEL_PATH"] = DEFAULT_MODEL_PATH
 app.config["REPORT_PATH"] = DEFAULT_REPORT_PATH
-app.register_blueprint(lab_bp)
 
 _CACHE_LOCK = threading.Lock()
 _MODEL_CACHE: dict[str, object] = {"path": None, "mtime": None, "bundle": None}
