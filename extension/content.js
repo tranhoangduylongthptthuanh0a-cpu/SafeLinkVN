@@ -72,7 +72,8 @@
       tip.style.background = palette.bg;
       tip.style.color = palette.fg;
       tip.style.borderColor = palette.bd;
-      tip.textContent = `SafeLink VN [${palette.tag}] · eTLD+1: ${res.registered_domain} · Hybrid ${(res.hybrid_score * 100).toFixed(0)}%`;
+      const homoTag = res.anatomy && res.anatomy.has_homoglyph ? " · ⚠ Homoglyph" : "";
+      tip.textContent = `SafeLink VN [${palette.tag}${homoTag}] · eTLD+1: ${res.registered_domain} · Hybrid ${(res.hybrid_score * 100).toFixed(0)}%`;
       tip.style.left = `${Math.min(window.innerWidth - 340, ev.clientX + 12)}px`;
       tip.style.top = `${Math.min(window.innerHeight - 60, ev.clientY + 14)}px`;
       tip.style.display = "block";

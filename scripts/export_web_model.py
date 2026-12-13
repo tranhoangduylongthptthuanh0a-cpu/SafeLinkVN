@@ -114,6 +114,26 @@ def export_web_model(
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
 
+    # Sync static benchmark report, figures, and stylesheet into docs/ so static hosting matches app.py
+    docs_dir = out_path.parent
+    if report_path.exists():
+        shutil.copy2(report_path, docs_dir / "evaluation_report.json")
+    figures_src = report_path.parent / "figures"
+    figures_dst = docs_dir / "figures"
+    figures_dst.mkdir(parents=True, exist_ok=True)
+    for fig_name in (
+        "model_comparison.png",
+        "roc_pr_curves.png",
+        "ablation_vn_features.png",
+        "confusion_matrix_comparison.png",
+    ):
+        src_fig = figures_src / fig_name
+        if src_fig.exists():
+            shutil.copy2(src_fig, figures_dst / fig_name)
+    style_src = ROOT / "static" / "style.css"
+    if style_src.exists():
+        shutil.copy2(style_src, docs_dir / "style.css")
+
     ext_dir = ROOT / "extension"
     if ext_dir.exists():
         shutil.copy2(out_path, ext_dir / "model_weights.json")

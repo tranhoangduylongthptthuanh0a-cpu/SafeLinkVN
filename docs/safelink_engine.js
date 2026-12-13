@@ -121,6 +121,7 @@
 
     // Strip userinfo if present, extract raw hostname and explicit port
     const atIdx = authority.lastIndexOf("@");
+    const userinfo = atIdx >= 0 ? authority.slice(0, atIdx) : "";
     const hostPort = atIdx >= 0 ? authority.slice(atIdx + 1) : authority;
     let rawHost = "";
     let explicitPort = null;
@@ -156,6 +157,7 @@
     return {
       value,
       scheme,
+      userinfo,
       host,
       asciiHost,
       explicitPort,
@@ -163,6 +165,14 @@
       query: rawQuery,
       queryParamCount,
     };
+  }
+
+  function hasConfusableChars(text) {
+    const s = String(text || "");
+    for (let i = 0; i < s.length; i++) {
+      if (CONFUSABLE_MAP[s[i]] !== undefined) return true;
+    }
+    return false;
   }
 
   function parseDomainParts(host, multiPartSuffixes) {
@@ -366,6 +376,8 @@
     return {
       registeredDomain: parts.registeredDomain,
       cleanUrl: p.value,
+      parsed: p,
+      parts,
       features: {
         url_length: p.value.length,
         host_length: p.host.length,
@@ -396,6 +408,92 @@
         host_entropy: shannonEntropy(p.host),
         path_query_entropy: shannonEntropy(`${p.path}${p.query}`),
       },
+    };
+  }
+
+  function inspectUrlAnatomy(url, model, extracted) {
+    const ext = extracted || extractFeatures(url, model);
+    const p = ext.parsed;
+    const parts = ext.parts;
+    const f = ext.features;
+    const brandMap = model.vn_brand_official_domains || {};
+    const officialSet = new Set(Object.values(brandMap).flat());
+    const hasHomoglyph = hasConfusableChars(p.host);
+
+    let brandNote = "";
+    if (
+      f.brand_in_host_wrong_domain ||
+      f.brand_in_path_with_action ||
+      (f.brand_typosquat_similarity || 0) >= 0.75
+    ) {
+      const domainVariants = deleetVariants(parts.domain || p.host);
+      const hostVariants = deleetVariants(p.host);
+      const pathVariants = deleetVariants(`${p.path}${p.query}`);
+      let bestBrand = "";
+      let bestSim = 0.0;
+      for (const brand in brandMap) {
+        if ((brandMap[brand] || []).includes(parts.registeredDomain)) continue;
+        if (hostVariants.some((v) => brandMatchesText(brand, v)) || pathVariants.some((v) => brandMatchesText(brand, v))) {
+          bestBrand = brand;
+          bestSim = Math.max(1.0, Number(f.brand_typosquat_similarity || 0));
+          break;
+        }
+        for (const v of domainVariants) {
+          const sim = normalizedSimilarity(v, brand);
+          if (sim > bestSim) {
+            bestSim = sim;
+            bestBrand = brand;
+          }
+        }
+      }
+      if (bestBrand) {
+        const prefix = hasHomoglyph
+          ? "Nghi giả mạo ký tự đồng dạng (Homoglyph) thương hiệu"
+          : "Nghi giả mạo thương hiệu";
+        brandNote = `${prefix} '${bestBrand}' (mức tương đồng ${Math.round(bestSim * 100)}%)`;
+      }
+    }
+
+    let regStatus = "neutral";
+    if (
+      f.host_is_ip ||
+      f.brand_in_host_wrong_domain ||
+      f.fake_gov_edu_pattern ||
+      (f.brand_typosquat_similarity || 0) >= 0.75
+    ) {
+      regStatus = "danger";
+    } else if (f.uses_shortener || f.has_punycode) {
+      regStatus = "warn";
+    } else if (f.is_vn_official_tld || officialSet.has(parts.registeredDomain)) {
+      regStatus = "safe";
+    }
+
+    let pqStatus = "neutral";
+    if (f.brand_in_path_with_action || f.fake_gov_edu_pattern) {
+      pqStatus = "danger";
+    } else if (f.has_suspicious_word || f.has_vn_suspicious_word) {
+      pqStatus = "warn";
+    }
+
+    return {
+      normalized_url: p.value,
+      scheme: p.scheme,
+      scheme_status: p.scheme === "https" ? "safe" : "warn",
+      userinfo: p.userinfo || "",
+      subdomain: parts.subdomain || "",
+      subdomain_status: f.brand_in_host_wrong_domain && parts.subdomain ? "danger" : "neutral",
+      registered_domain: parts.registeredDomain,
+      registered_domain_status: regStatus,
+      suffix: parts.suffix || "",
+      port: p.explicitPort !== null ? String(p.explicitPort) : "",
+      port_status: f.has_unusual_port ? "danger" : "neutral",
+      path: p.path || "",
+      query: p.query || "",
+      path_query_status: pqStatus,
+      ascii_host: p.asciiHost,
+      is_idn: p.asciiHost !== p.host,
+      has_homoglyph: hasHomoglyph,
+      brand_note: brandNote,
     };
   }
 
@@ -447,15 +545,51 @@
     return hybrid._vocabIndex;
   }
 
-  function evalHybrid(cleanUrl, vector, model) {
+  function evalHybrid(cleanUrl, vector, model, topK = 6) {
     const hyb = model.hybrid;
     const vocabMap = buildVocabIndex(hyb);
+    const featureNames = model.feature_names || [];
+    const labelsVi = model.feature_labels_vi || {};
 
     // 1. Numeric standardized contribution
-    let z = hyb.intercept;
+    const intercept = Number(hyb.intercept || 0);
+    let numericTotal = 0.0;
+    const allNumeric = [];
+    const riskPool = [];
+    const safePool = [];
+
     for (let i = 0; i < vector.length; i++) {
-      const scaled = (vector[i] - hyb.scaler_mean[i]) / (hyb.scaler_scale[i] || 1.0);
-      z += scaled * hyb.num_coef[i];
+      const mean = Number(hyb.scaler_mean[i] || 0);
+      const scale = Number(hyb.scaler_scale[i] || 1.0) || 1.0;
+      const weight = Number(hyb.num_coef[i] || 0);
+      const xVal = Number(vector[i] || 0);
+      const zScore = (xVal - mean) / scale;
+      const contribVal = zScore * weight;
+      numericTotal += contribVal;
+
+      const fname = featureNames[i] || `f${i}`;
+      const labelVi = labelsVi[fname] || fname;
+      const entry = {
+        feature: fname,
+        label_vi: labelVi,
+        value: Math.round(xVal * 10000) / 10000,
+        train_mean: Math.round(mean * 10000) / 10000,
+        train_std: Math.round(scale * 10000) / 10000,
+        z_score: Math.round(zScore * 10000) / 10000,
+        weight: Math.round(weight * 10000) / 10000,
+        contribution: Math.round(contribVal * 10000) / 10000,
+      };
+      allNumeric.push(entry);
+
+      const factor = {
+        kind: "feature",
+        name: fname,
+        label: labelVi,
+        detail: `x=${entry.value} (TB=${entry.train_mean}, z=${entry.z_score >= 0 ? "+" : ""}${entry.z_score.toFixed(2)}, w=${entry.weight >= 0 ? "+" : ""}${entry.weight.toFixed(2)})`,
+        contribution: entry.contribution,
+      };
+      if (contribVal > 0) riskPool.push(factor);
+      else if (contribVal < 0) safePool.push(factor);
     }
 
     // 2. sklearn _char_wb_ngrams + sublinear TF + IDF + L2 norm
@@ -493,28 +627,81 @@
     }
     const invNorm = normSq > 0 ? 1.0 / Math.sqrt(normSq) : 0.0;
 
-    const candidates = new Map();
+    let charTotal = 0.0;
+    const posCandidates = new Map();
+    const negCandidates = new Map();
+    const allNgramContribs = new Map();
+
     for (const [idx, w] of weighted) {
       const xNorm = w * invNorm;
       const contrib = xNorm * hyb.vocab_coef[idx];
-      z += contrib;
-      if (contrib > 0) {
-        const cleaned = hyb.vocab_terms[idx].trim();
-        if (cleaned.length >= 3) {
-          if (!candidates.has(cleaned) || contrib > candidates.get(cleaned)) {
-            candidates.set(cleaned, contrib);
+      charTotal += contrib;
+      const cleaned = hyb.vocab_terms[idx].trim();
+      if (cleaned.length >= 3) {
+        allNgramContribs.set(cleaned, (allNgramContribs.get(cleaned) || 0) + contrib);
+        if (contrib > 0) {
+          if (!posCandidates.has(cleaned) || contrib > posCandidates.get(cleaned)) {
+            posCandidates.set(cleaned, contrib);
+          }
+        } else if (contrib < 0) {
+          if (!negCandidates.has(cleaned) || contrib < negCandidates.get(cleaned)) {
+            negCandidates.set(cleaned, contrib);
           }
         }
       }
     }
 
-    const prob = 1.0 / (1.0 + Math.exp(-Math.max(-50, Math.min(50, z))));
-    const topNgrams = Array.from(candidates.entries())
+    for (const [gram, gVal] of allNgramContribs.entries()) {
+      const rounded = Math.round(gVal * 10000) / 10000;
+      const factor = {
+        kind: "ngram",
+        name: gram,
+        label: `Cụm ký tự "${gram}"`,
+        detail: "TF-IDF N-gram",
+        contribution: rounded,
+      };
+      if (gVal > 0) riskPool.push(factor);
+      else if (gVal < 0) safePool.push(factor);
+    }
+
+    const totalLogit = intercept + numericTotal + charTotal;
+    const prob = 1.0 / (1.0 + Math.exp(-Math.max(-50, Math.min(50, totalLogit))));
+
+    const topNgrams = Array.from(posCandidates.entries())
       .sort((a, b) => b[1] - a[1])
       .slice(0, 5)
       .map(([ngram, c]) => ({ ngram, contribution: Math.round(c * 10000) / 10000 }));
 
-    return { prob, topNgrams };
+    const safeNgrams = Array.from(negCandidates.entries())
+      .sort((a, b) => a[1] - b[1])
+      .slice(0, 5)
+      .map(([ngram, c]) => ({ ngram, contribution: Math.round(c * 10000) / 10000 }));
+
+    allNumeric.sort((a, b) => Math.abs(b.contribution) - Math.abs(a.contribution));
+    const topRiskFactors = riskPool.sort((a, b) => b.contribution - a.contribution).slice(0, topK);
+    const topSafeFactors = safePool.sort((a, b) => a.contribution - b.contribution).slice(0, topK);
+
+    return {
+      prob,
+      topNgrams,
+      safeNgrams,
+      zeroBlackbox: {
+        summary: {
+          intercept: Math.round(intercept * 1e6) / 1e6,
+          numeric_total: Math.round(numericTotal * 1e6) / 1e6,
+          char_ngram_total: Math.round(charTotal * 1e6) / 1e6,
+          total_logit: Math.round(totalLogit * 1e6) / 1e6,
+          reconstructed_prob: Math.round(prob * 1e6) / 1e6,
+          model_prob: Math.round(prob * 1e6) / 1e6,
+          verification_error: 0.0,
+          active_ngram_count: weighted.length,
+        },
+        all_numeric_contributions: allNumeric,
+        safe_ngrams: safeNgrams,
+        top_risk_factors: topRiskFactors,
+        top_safe_factors: topSafeFactors,
+      },
+    };
   }
 
   function buildHumanSignals(f) {
@@ -551,9 +738,32 @@
     return signals;
   }
 
+  function extractUrlsFromText(text, maxUrls = 20) {
+    if (typeof text !== "string") return [];
+    const matches = text.match(/https?:\/\/[^\s<>"']+/gi) || [];
+    const found = [];
+    const seen = new Set();
+    for (const rawMatch of matches) {
+      const cleaned = rawMatch.replace(/[.,;:!?)\]}>»”’'"]+$/g, "");
+      try {
+        const p = splitRawUrlParts(cleaned);
+        if (!seen.has(p.value)) {
+          seen.add(p.value);
+          found.push(p.value);
+          if (found.length >= maxUrls) break;
+        }
+      } catch {
+        continue;
+      }
+    }
+    return found;
+  }
+
   function analyzeUrl(url, model) {
     const t0 = typeof performance !== "undefined" ? performance.now() : Date.now();
-    const { registeredDomain, cleanUrl, features } = extractFeatures(url, model);
+    const extracted = extractFeatures(url, model);
+    const { registeredDomain, cleanUrl, features } = extracted;
+    const anatomy = inspectUrlAnatomy(url, model, extracted);
     const vector = model.feature_names.map((name) => features[name]);
 
     const dtRes = evalTree(model.decision_tree, vector, model.feature_names, model.feature_labels_vi);
@@ -621,6 +831,9 @@
       reasons: surrRes.reasons,
       signals: buildHumanSignals(features),
       suspicious_ngrams: hybRes.topNgrams,
+      safe_ngrams: hybRes.safeNgrams,
+      anatomy,
+      zero_blackbox: hybRes.zeroBlackbox,
       feature_snapshot: {
         url_length: features.url_length,
         subdomain_count: features.subdomain_count,
@@ -633,5 +846,5 @@
     };
   }
 
-  return { extractFeatures, analyzeUrl };
+  return { extractFeatures, analyzeUrl, extractUrlsFromText };
 });

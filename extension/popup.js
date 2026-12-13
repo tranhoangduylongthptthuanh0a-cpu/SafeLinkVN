@@ -32,7 +32,22 @@
       domEl.textContent = `eTLD+1: ${res.registered_domain}`;
       lblEl.textContent = res.risk_label;
       scEl.textContent = `Hybrid: ${(res.hybrid_score * 100).toFixed(1)}% · Thời gian: ${res.latency_ms} ms`;
-      (res.reasons || []).slice(0, 3).forEach((txt) => {
+      const items = [];
+      if (res.anatomy && res.anatomy.brand_note) {
+        items.push(`Cảnh báo giả mạo: ${res.anatomy.brand_note}`);
+      }
+      const zbb = res.zero_blackbox || {};
+      const factors =
+        res.risk_level === "low" ? zbb.top_safe_factors || [] : zbb.top_risk_factors || [];
+      factors.slice(0, 2).forEach((f) => {
+        const sign = f.contribution >= 0 ? "+" : "−";
+        items.push(`Đóng góp ${sign}${Math.abs(f.contribution).toFixed(2)}: ${f.label}`);
+      });
+      (res.signals || []).slice(0, 2).forEach((s) => {
+        if (!items.includes(s.text)) items.push(s.text);
+      });
+      const displayItems = items.length ? items.slice(0, 4) : (res.reasons || []).slice(0, 3);
+      displayItems.forEach((txt) => {
         const li = document.createElement("li");
         li.textContent = txt;
         listEl.appendChild(li);
