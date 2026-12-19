@@ -1,6 +1,6 @@
 /**
  * SafeLink VN Manifest V3 Content Script — Offline hover preview on http(s) links.
- * Strictly zero network requests; uses local safelink_engine.js + packaged model_weights.json.
+ * Strictly zero network requests; uses local safelink_engine.js + packaged weights.
  */
 (function () {
   if (typeof window.SafeLinkEngine === "undefined" || typeof chrome === "undefined" || !chrome.runtime) {
@@ -33,13 +33,13 @@
       position: "fixed",
       zIndex: "2147483647",
       pointerEvents: "none",
-      padding: "6px 10px",
-      borderRadius: "8px",
+      padding: "7px 11px",
+      borderRadius: "10px",
       fontFamily: "system-ui, -apple-system, sans-serif",
       fontSize: "12px",
-      lineHeight: "1.4",
-      boxShadow: "0 4px 14px rgba(15,23,42,0.18)",
-      maxWidth: "320px",
+      lineHeight: "1.45",
+      boxShadow: "0 6px 18px rgba(15,23,42,0.18)",
+      maxWidth: "330px",
       display: "none",
       border: "1px solid #cbd5e1",
     });
@@ -72,10 +72,10 @@
       tip.style.background = palette.bg;
       tip.style.color = palette.fg;
       tip.style.borderColor = palette.bd;
-      const homoTag = res.anatomy && res.anatomy.has_homoglyph ? " · ⚠ Homoglyph" : "";
-      tip.textContent = `SafeLink VN [${palette.tag}${homoTag}] · eTLD+1: ${res.registered_domain} · Hybrid ${(res.hybrid_score * 100).toFixed(0)}%`;
-      tip.style.left = `${Math.min(window.innerWidth - 340, ev.clientX + 12)}px`;
-      tip.style.top = `${Math.min(window.innerHeight - 60, ev.clientY + 14)}px`;
+      const homoTag = res.anatomy && res.anatomy.has_homoglyph ? " · Cảnh báo ký tự đồng dạng" : "";
+      tip.textContent = `SafeLink VN [${palette.tag}${homoTag}] · Tên miền gốc: ${res.registered_domain} · Nguy cơ ${(res.hybrid_score * 100).toFixed(0)}%`;
+      tip.style.left = `${Math.min(window.innerWidth - 350, ev.clientX + 12)}px`;
+      tip.style.top = `${Math.min(window.innerHeight - 64, ev.clientY + 14)}px`;
       tip.style.display = "block";
     } catch {
       hideTip();

@@ -1,35 +1,63 @@
 body {
   margin: 0;
-  width: 360px;
-  font-family: "Segoe UI", system-ui, Arial, sans-serif;
-  background: #f8fafc;
+  width: 372px;
+  font-family: "Segoe UI", system-ui, -apple-system, Arial, sans-serif;
+  background: #f4f7fb;
   color: #0f172a;
 }
+* { box-sizing: border-box; }
 .ext-wrap { padding: 14px; }
-.ext-head { display: flex; justify-content: space-between; align-items: center; }
-.ext-sub { margin: 6px 0 10px; font-size: 12px; color: #475569; }
+.ext-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.ext-brand { display: flex; align-items: center; gap: 8px; }
+.ext-logo {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #1d4ed8 0%, #0f766e 100%);
+  color: #ffffff;
+  display: grid;
+  place-items: center;
+}
+.ext-logo svg { width: 15px; height: 15px; }
+.ext-sub { margin: 7px 0 10px; font-size: 12px; color: #475569; line-height: 1.45; }
 textarea {
   width: 100%;
-  box-sizing: border-box;
   border: 1px solid #94a3b8;
-  border-radius: 8px;
-  padding: 8px;
+  border-radius: 10px;
+  padding: 9px;
   font-size: 13px;
+  font-family: inherit;
+  background: #ffffff;
+  resize: vertical;
 }
-button {
-  margin-top: 8px;
-  width: 100%;
+textarea:focus { outline: none; border-color: #2563eb; box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16); }
+.ext-actions { display: flex; gap: 8px; margin-top: 8px; }
+.btn-primary {
+  flex: 1;
   padding: 9px;
   border: 0;
-  border-radius: 8px;
+  border-radius: 9px;
   background: #1d4ed8;
   color: #ffffff;
   font-weight: 700;
+  font-size: 13px;
   cursor: pointer;
 }
-button:disabled { opacity: 0.6; cursor: wait; }
+.btn-primary:hover:not(:disabled) { background: #1e40af; }
+.btn-primary:disabled { opacity: 0.6; cursor: wait; }
+.btn-ghost {
+  padding: 9px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 9px;
+  background: #ffffff;
+  color: #334155;
+  font-weight: 600;
+  font-size: 12px;
+  cursor: pointer;
+}
+.btn-ghost:hover { background: #e2e8f0; }
 .pill {
-  padding: 3px 8px;
+  padding: 3px 9px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 700;
@@ -40,13 +68,15 @@ button:disabled { opacity: 0.6; cursor: wait; }
 .pill-info { background: #dbeafe; color: #1e40af; }
 .ext-res {
   margin-top: 12px;
-  padding: 10px;
+  padding: 11px;
   background: #ffffff;
-  border: 1px solid #cbd5e1;
-  border-radius: 10px;
+  border: 1px solid #dce4ef;
+  border-radius: 12px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
 }
 .ext-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; flex-wrap: wrap; }
-.ext-dom { font-size: 12px; font-weight: 600; color: #334155; }
-.ext-lbl { margin: 8px 0 4px; font-size: 13px; font-weight: 700; }
+.ext-dom { font-size: 11.5px; font-weight: 600; color: #334155; font-family: ui-monospace, Menlo, monospace; }
+.ext-lbl { margin: 8px 0 4px; font-size: 13px; font-weight: 700; line-height: 1.35; }
 .ext-sc { margin: 0 0 6px; font-size: 12px; color: #475569; }
-.ext-list { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: #334155; }
+.ext-list { margin: 6px 0 0; padding-left: 16px; font-size: 12px; color: #334155; line-height: 1.45; }
+.ext-list li { margin: 3px 0; }

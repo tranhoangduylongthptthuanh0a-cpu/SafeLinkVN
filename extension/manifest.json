@@ -1,12 +1,12 @@
 {
   "manifest_version": 3,
-  "name": "SafeLink VN — Bảo vệ URL Ngoại tuyến (Zero-Blackbox)",
+  "name": "SafeLink VN — Cảnh báo liên kết lừa đảo ngoại tuyến",
   "version": "2.1.0",
-  "description": "Phân tích nguy cơ đường dẫn lừa đảo hoàn toàn ngoại tuyến ngay khi rê chuột hoặc dán URL (24 đặc trưng VN + Char N-gram TF-IDF).",
+  "description": "Phân tích nguy cơ đường dẫn lừa đảo hoàn toàn ngoại tuyến ngay khi rê chuột hoặc dán liên kết vào hộp kiểm tra.",
   "permissions": [],
   "action": {
     "default_popup": "popup.html",
-    "default_title": "SafeLink VN — Kiểm tra URL ngoại tuyến"
+    "default_title": "SafeLink VN — Kiểm tra liên kết ngoại tuyến"
   },
   "content_scripts": [
     {

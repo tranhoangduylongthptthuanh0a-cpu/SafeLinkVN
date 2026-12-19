@@ -142,19 +142,19 @@ def predict_url(url: str, bundle: dict) -> dict:
 
     if is_shortener and not shortener_has_cue:
         risk_level = "medium"
-        risk_label = "Cần kiểm tra thêm — Link rút gọn bị che tên miền đích (chưa thể kết luận ngoại tuyến)"
+        risk_label = "Cần kiểm tra thêm — Liên kết rút gọn đang ẩn tên miền đích (chưa thể kết luận ngoại tuyến)"
     elif is_shortener and shortener_has_cue and primary_score >= tau_high:
         risk_level = "high"
-        risk_label = "Nguy cơ cao — Link rút gọn kèm từ khóa lừa đảo/mạo danh trong đường dẫn"
+        risk_label = "Nguy cơ cao — Liên kết rút gọn kèm từ khóa mạo danh trong đường dẫn"
     elif primary_score >= tau_high:
         risk_level = "high"
-        risk_label = "Nguy cơ cao — Vượt ngưỡng bảo chứng Conformal phía phishing"
+        risk_label = "Nguy cơ cao — Vượt ngưỡng cảnh báo lừa đảo (độ tin cậy 95%)"
     elif primary_score <= tau_low and (rf_score is None or rf_score < 0.60):
         risk_level = "low"
-        risk_label = "Nguy cơ thấp theo cấu trúc chuỗi — Thuộc vùng an toàn Conformal"
+        risk_label = "Nguy cơ thấp theo cấu trúc chuỗi — Thuộc vùng an toàn (độ tin cậy 95%)"
     else:
         risk_level = "medium"
-        risk_label = "Vùng bất định Conformal (Abstain) — Cần kiểm tra thêm trước khi bấm"
+        risk_label = "Cần kiểm tra thêm — Nằm trong vùng lưỡng lự, chưa đủ cơ sở kết luận chắc chắn"
 
     latency_ms = round((time.perf_counter() - t0) * 1000, 2)
     return {

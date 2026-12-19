@@ -1,34 +1,38 @@
-# SafeLink VN — Hệ thống phát hiện nguy cơ URL ngoại tuyến Zero-Blackbox có giải thích tiếng Việt
+# SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL ngoại tuyến
 
-**Đề tài:** SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL bằng 24 đặc trưng chuỗi ngữ cảnh Việt Nam và mô hình học máy lai (*Hybrid VN + Char N-gram TF-IDF*), minh bạch toàn phần theo cơ chế **Zero-Blackbox XAI** bằng tiếng Việt.
+**Đề tài:** SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL bằng đặc trưng chuỗi và học máy, giải thích kết quả bằng tiếng Việt.
 
-**Trạng thái (v2.1):** Hoàn thiện đồng bộ mã nguồn cục bộ (`app.py`, `predict.py`, `docs/`, `extension/`), bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện/kiểm định + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), hiệu chuẩn **Split Conformal 95%**, đánh giá **Temporal Drift (`≤ 2022 → ≥ 2023`)**, bộ đối kháng **6/6 Adversarial Suite**, và bộ kiểm thử tự động `pytest` (`6/6` đạt). Có thể chạy trực tiếp Web UI Zero-Blackbox cục bộ tại `http://127.0.0.1:5000`.
-
----
-
-## Kiến trúc Zero-Blackbox & Tính năng chính
-
-1. **Giải phẫu cấu trúc URL trực quan & chống Homoglyph Cyrillic/Greek (`inspect_url_anatomy`):**
-   - Tách chuỗi URL thành từng phân đoạn có mã màu (`Giao thức` · `Userinfo @` · `Miền con` · **`Tên miền gốc eTLD+1`** · `Cổng` · `Đường dẫn` · `Truy vấn`).
-   - Nhận diện ký tự đồng dạng Cyrillic/Greek (ví dụ `vietcоmbank.com.vn` dùng chữ `'о'` Nga) kèm cảnh báo **Homoglyph** và giải mã **Punycode ASCII** (`xn--...`); đồng thời phân tách từ khóa cổng ngân hàng HTTPS hợp lệ khỏi từ khóa lừa đảo để không phạt nhầm đường dẫn đăng nhập chính thức.
-2. **Minh bạch toán học 100% — Zero-Blackbox & Split Conformal 95% (`explain_zero_blackbox`):**
-   - Hiển thị trực tiếp phương trình cộng dồn log-odds của mô hình lai:
-     `Điểm gốc (b) + Tổng 24 đặc trưng VN + Tổng Char N-gram = logit z → σ(z) = Xác suất (%)`
-     với sai số khôi phục số học thực tế `~10⁻¹⁸` (`< 10⁻⁶`).
-   - Áp dụng **Class-Conditional Split Conformal Calibration (`α = 0,05`)**: đặt ngưỡng **An toàn** (`τ_low = 0,3695`), ngưỡng **Nguy cơ cao** (`τ_high = 0,6770`) và vùng **Bất định (`Abstain`)** ở giữa (độ phủ quyết định `89,3%`, đạt **`F1 = 0,9442`**, `Precision = 0,9452` trên các ca đã kết luận).
-3. **Xử lý trung thực liên kết rút gọn (`26` tên miền gốc + `2` host riêng `s.shopee.vn`, `shope.ee`):**
-   - Tách riêng trạng thái **`CẦN KIỂM TRA THÊM` (`MEDIUM`) — Link rút gọn bị che tên miền đích** kèm gợi ý tự kiểm tra đích (thêm `+` sau link `bit.ly/...+`, dùng `unshorten.it` / `checkshorturl.com`), tránh báo nhầm `HIGH` mọi link rút gọn sạch; chỉ gắn **`HIGH`** nếu phần đuôi URL rút gọn chứa từ khóa lừa đảo/mạo danh rõ ràng.
-4. **5 chế độ làm việc ngoại tuyến & tiện ích trình duyệt:**
-   - **Phân tích 1 URL · Quét tin nhắn SMS/Zalo · Quét mã QR ngoại tuyến (Quishing via `BarcodeDetector`) · Phân tích nhiều URL · Minh bạch Mô hình & Đối chứng** (`Conformal`, `Temporal Drift`, `Adversarial Suite`, 4 biểu đồ PNG).
-   - **Tiện ích trình duyệt ngoại tuyến (`extension/`):** Chuẩn Chrome/Edge/Cốc Cốc Manifest V3 (`permissions: []`), kiểm tra liên kết khi rê chuột ngay trong trình duyệt mà không gửi bất kỳ yêu cầu mạng nào.
+**Trạng thái:** Hoàn thiện đồng bộ mã nguồn (`app.py`, `predict.py`, `docs/`, `extension/`), bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện và đánh giá + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), mô hình kết hợp `24` đặc trưng cấu trúc với cụm `3–5` ký tự (`81,0 KB`), cây quyết định năm tầng giải thích tiếng Việt, cảnh báo ba mức (`0,3695` và `0,6770`), cùng `6/6` kiểm thử tự động `pytest`.
 
 ---
 
-## An toàn và phạm vi
+## Tính năng chính
 
-- **100% ngoại tuyến trong mã nguồn lõi:** Kiểm toán AST trên toàn bộ `6` mô-đun Python lõi (`app.py`, `predict.py`, `feature_extraction.py`, `models.py`, `prepare_dataset.py`, `train_model.py`) xác nhận **`0` import mạng**. Hệ thống không gửi yêu cầu HTTP/HTTPS, không phân giải DNS, không tải Public Suffix List qua mạng và không truy cập trang đích. Tiện ích trình duyệt (`extension/manifest.json`) dùng `permissions: []`.
-- **Giới hạn phân tích *URL-only*:** Nhãn “nguy cơ thấp theo cấu trúc chuỗi” **không chứng minh** trang web an toàn tuyệt đối vì phân tích chuỗi không nhìn thấy nội dung trang, chuyển hướng, tuổi tên miền hay chứng chỉ SSL thực tế.
-- **Bảo vệ dữ liệu đầu vào:** URL nhập vào không bị ghi log ứng dụng; các mẫu lỗi trong `reports/error_analysis.csv` đều được khử kích hoạt (`defang_url`, ví dụ `hxxps://...[.]...`).
+1. **Phân tích cấu trúc URL ngoại tuyến & chống giả mạo ký tự:**
+   - Tách riêng từng thành phần URL (`Giao thức`, `Userinfo @`, `Miền con`, **`Tên miền gốc`**, `Cổng`, `Đường dẫn`, `Truy vấn`) theo Danh sách hậu tố công cộng của Mozilla Foundation.
+   - Nhận diện các thủ đoạn giả mạo phổ biến tại Việt Nam: thay chữ số gần giống (`1→i`, `0→o`), ký tự đồng hình Cyrillic/Greek (ví dụ `vietcоmbank.com.vn`), tên miền quốc tế hóa IDN, mạo danh `.gov.vn`/`.edu.vn`, che địa chỉ đích bằng `@`, đồng thời hạn chế báo nhầm trên các bài báo chính thống.
+2. **Giải thích minh bạch bằng tiếng Việt & cảnh báo ba mức:**
+   - Mô hình Hồi quy Logistic cộng dồn trọng số từ 24 đặc trưng cấu trúc (16 đặc trưng cú pháp cơ bản, 6 đặc trưng ngữ cảnh Việt Nam, 2 đặc trưng độ ngẫu nhiên ký tự) và 3.000 cụm 3–5 ký tự (TF-IDF) để chỉ rõ dấu hiệu làm tăng hay giảm rủi ro.
+   - Song song huấn luyện **cây quyết định năm tầng giải thích** (`57` nút, `29` lá, độ trùng khớp `77,28% ± 3,08%`) để xuất tối đa năm câu điều kiện *Nếu – Thì* dễ đọc; khi hai cách giải thích khác nhau, bảng điểm trực tiếp của mô hình Hồi quy Logistic luôn là căn cứ chính.
+   - Hai ngưỡng xác suất **`0,3695`** và **`0,6770`** chia ba mức cảnh báo: **An toàn** (`≤ 36,95%`), **Cần kiểm tra thêm** (vùng lưỡng lự) và **Nguy cơ cao** (`≥ 67,70%`).
+3. **Xử lý thận trọng liên kết rút gọn (`26` tên miền gốc + `s.shopee.vn`, `shope.ee`):**
+   - Link rút gọn không bị kết luận an toàn tuyệt đối mà được gắn mức **Cần kiểm tra thêm** kèm hướng dẫn tự xem trước tên miền đích thật.
+4. **Website ngoại tuyến 5 chức năng & tiện ích trình duyệt:**
+   - **Kiểm tra 1 URL · Quét tin nhắn SMS/Zalo · Đọc mã QR ngoại tuyến · Kiểm tra danh sách (≤ 20 URL) · Bảng đối chứng số liệu.**
+   - **`docs/index.html`** nạp trực tiếp `docs/offline_data.js` nên mở thẳng bằng trình duyệt (`file://`) hay qua web tĩnh đều chạy ngoại tuyến 100% dưới `1 ms/URL`.
+   - **`extension/`**: tiện ích mở rộng Chrome/Edge/Cốc Cốc không yêu cầu quyền truy cập mạng (`permissions: []`).
+
+---
+
+## An toàn và giới hạn phạm vi
+
+- **Hoàn toàn ngoại tuyến trong mã nguồn lõi:** Không gửi yêu cầu HTTP/HTTPS, không phân giải DNS, không tải danh sách hậu tố qua mạng và không mở trang đích.
+- **Bốn giới hạn bản chất của phân tích chỉ từ chuỗi URL:**
+  1. Trang giả mạo dựng trên nền tảng biểu mẫu hoặc lưu trữ hợp pháp vẫn mang tên miền gốc hợp lệ.
+  2. Website chính thống bị chiếm quyền vẫn giữ nguyên danh tiếng tên miền gốc.
+  3. Tên miền mới đăng ký có cấu trúc trung tính kèm HTTPS chưa bộc lộ bất thường ký tự.
+  4. Đường dẫn rút gọn ẩn địa chỉ đích cần người dùng xem trước và tự đối chiếu.
+- **Bảo vệ dữ liệu:** URL đầu vào không bị ghi log; các mẫu lỗi trong `reports/error_analysis.csv` đều đã vô hiệu hóa (`defang_url`).
 
 ---
 
@@ -36,153 +40,121 @@
 
 ```text
 SafeLinkVN/
-├── app.py                              Flask UI/API cục bộ (5 tab phân tích ngoại tuyến)
-├── predict.py                          CLI chạy mô hình độc lập ngoại tuyến (không cần Flask)
-├── feature_extraction.py               24 đặc trưng URL + ngữ cảnh VN, chống Homoglyph Cyrillic/Greek & giải phẫu URL
-├── models.py                           RuleBasedURLClassifier, CharNgramURLClassifier, HybridURLClassifier (+ explain_zero_blackbox)
-├── prepare_dataset.py                  Chuẩn hóa CSV, loại xung đột nhãn, khử trùng lặp, SHA-256 & Shortcut Bias audit
-├── train_model.py                      Huấn luyện & đối chứng 8 mô hình, Split Conformal, Temporal Drift & Adversarial Suite
-├── model.joblib                        Gói mô hình v2.1 đã huấn luyện sẵn (DT, Surrogate Tree, RF, Hybrid VN+Char, Conformal)
-├── requirements.txt                    Danh sách thư viện Python cần thiết
-├── Dockerfile                          Đóng gói container chạy Web UI + model.joblib (cổng 7860)
-├── README.md                           Tài liệu tổng quan, cấu trúc, kết quả thực nghiệm & hướng dẫn chạy
-├── templates/
-│   └── index.html                      Giao diện Web tiếng Việt 5 tab (Zero-Blackbox XAI, QR Quishing & Đối chứng)
-├── static/
-│   └── style.css                       Định dạng giao diện Web cục bộ (không phụ thuộc CDN ngoài)
-├── extension/                          Tiện ích Chrome/Edge/Cốc Cốc Manifest V3 ngoại tuyến (permissions: [])
-│   ├── manifest.json                   Cấu hình tiện ích không yêu cầu quyền mạng hay quyền đọc lịch sử
-│   ├── popup.html / popup.css / popup.js Hộp kiểm tra URL nhanh ngoại tuyến
-│   ├── content.js                      Huy hiệu cảnh báo khi rê chuột qua liên kết
-│   ├── safelink_engine.js              Bản đồng bộ bộ suy luận JavaScript
-│   └── model_weights.json              Bản đồng bộ trọng số gọn 81,0 KB
-├── docs/                               Bản Web tĩnh xuất trọng số chạy độc lập 100% trong trình duyệt
-│   ├── index.html                      Giao diện Web tĩnh client-side
-│   ├── safelink_engine.js              Bộ suy luận 24 đặc trưng & Char N-gram bằng JavaScript
-│   ├── model_weights.json              Trọng số Hybrid, Surrogate Tree & Conformal xuất từ model.joblib
-│   └── style.css                       CSS cho bản Web tĩnh
+├── app.py                              Flask UI/API cục bộ (5 chức năng ngoại tuyến)
+├── predict.py                          CLI chạy suy luận độc lập (không cần Flask)
+├── feature_extraction.py               24 đặc trưng URL, tách hậu tố .vn, chống giả mạo ký tự & giải phẫu URL
+├── models.py                           RuleBased, CharNgram và HybridURLClassifier
+├── prepare_dataset.py                  Chuẩn hóa CSV, lọc xung đột nhãn, khử trùng lặp & kiểm tra cân bằng HTTPS
+├── train_model.py                      Huấn luyện, đánh giá chéo 5 phần tách miền, tạo 4 biểu đồ tiếng Việt
+├── model.joblib                        Gói mô hình đã huấn luyện sẵn
+├── requirements.txt                    Danh sách thư viện Python
+├── Dockerfile                          Đóng gói container chạy Web UI (cổng 7860)
+├── README.md                           Tài liệu tổng quan và hướng dẫn sử dụng
+├── templates/index.html                Giao diện Web cục bộ (Flask)
+├── static/style.css                    Định dạng giao diện cục bộ (không CDN ngoài)
+├── extension/                          Tiện ích Chrome/Edge/Cốc Cốc chạy ngoại tuyến (permissions: [])
+│   ├── manifest.json                   Cấu hình tiện ích
+│   ├── popup.html / popup.css / popup.js
+│   ├── content.js
+│   ├── safelink_engine.js              Đồng bộ từ docs/safelink_engine.js
+│   └── model_weights.json              Đồng bộ trọng số 81,0 KB
+├── docs/                               Bản Web tĩnh chạy 100% trong trình duyệt (kể cả mở file://)
+│   ├── index.html                      Giao diện Web tĩnh 5 chức năng
+│   ├── safelink_engine.js              Bộ suy luận JavaScript
+│   ├── model_weights.json              Trọng số mô hình 81,0 KB
+│   ├── evaluation_report.json          Số liệu đánh giá đã làm sạch đường dẫn
+│   ├── offline_data.js                 Gói dữ liệu cục bộ cho chế độ mở trực tiếp file://
+│   ├── style.css                       Đồng bộ từ static/style.css
+│   └── figures/                        4 biểu đồ PNG tiếng Việt đồng bộ từ reports/figures/
 ├── scripts/
-│   ├── collect_datasets.py             Thu thập, kiểm toán & tách rò rỉ tên miền cho 3 bộ dữ liệu mở
-│   └── export_web_model.py             Xuất trọng số sang docs/model_weights.json & đồng bộ vào extension/
+│   ├── collect_datasets.py             Thu thập và tách rò rỉ dữ liệu mở
+│   └── export_web_model.py             Xuất trọng số sang docs/ và đồng bộ extension/
 ├── data/
-│   ├── urls.csv                        15.877 URL (9.464 tên miền eTLD+1) dùng huấn luyện & 5-fold CV
-│   ├── vn_eval.csv                     1.022 URL (700 tên miền eTLD+1) đánh giá độc lập ngữ cảnh VN (0 trùng miền với urls.csv)
-│   ├── dataset_manifest.json           Nhật ký SHA-256, xung đột nhãn & Shortcut Bias của data/urls.csv
-│   ├── vn_eval_manifest.json           Nhật ký SHA-256 & Shortcut Bias của data/vn_eval.csv
-│   ├── urls_template.csv               Mẫu CSV 4 cột tiêu chuẩn (url,label,source,source_date)
-│   └── PROVENANCE.md                   Hồ sơ nguồn gốc, giấy phép, DOI, SHA-256 & quy tắc lọc dữ liệu
+│   ├── urls.csv                        15.877 URL (9.464 tên miền gốc) huấn luyện & đánh giá chéo
+│   ├── vn_eval.csv                     1.022 URL (700 tên miền gốc) tập độc lập Việt Nam (0 trùng miền)
+│   ├── dataset_manifest.json           Nhật ký nguồn gốc & SHA-256 của urls.csv
+│   ├── vn_eval_manifest.json           Nhật ký nguồn gốc & SHA-256 của vn_eval.csv
+│   ├── urls_template.csv               Mẫu CSV 4 cột (url,label,source,source_date)
+│   └── PROVENANCE.md                   Hồ sơ nguồn gốc, giấy phép và quy tắc làm sạch
 ├── reports/
-│   ├── latest_evaluation.json          Toàn văn kết quả CV, Ablation, Conformal, Temporal Drift, Stress & Adversarial Suite
-│   ├── decision_tree_rules.txt         Luật phân nhánh dạng văn bản của Cây quyết định
-│   ├── error_analysis.csv              Mẫu phân tích lỗi FP/FN đã defang an toàn
-│   └── figures/                        4 biểu đồ PNG thực nghiệm:
-│       ├── model_comparison.png        So sánh 8 mô hình (5-fold CV theo eTLD+1)
-│       ├── roc_pr_curves.png           Đường cong ROC và Precision-Recall (Out-of-Fold)
-│       ├── ablation_vn_features.png    Đóng góp nhóm 24 đặc trưng Việt Nam (Ablation 16 → 24)
-│       └── confusion_matrix_comparison.png Ma trận nhầm lẫn trên các mô hình chính
+│   ├── latest_evaluation.json          Kết quả đánh giá đầy đủ (đường dẫn tương đối)
+│   ├── decision_tree_rules.txt         Luật phân nhánh cây quyết định
+│   ├── error_analysis.csv              Mẫu lỗi FP/FN đã vô hiệu hóa URL
+│   └── figures/                        4 biểu đồ PNG tiếng Việt
 └── tests/
-    └── test_safelink.py                Bộ kiểm thử tự động pytest (6 nhóm kiểm thử đơn vị & tích hợp)
+    └── test_safelink.py                6 kiểm thử đơn vị & tích hợp (pytest)
 ```
 
 ---
 
-## Giao diện & API cục bộ (`app.py`)
+## Nguồn dữ liệu mở
 
-| Tuyến đường (Endpoint) | Phương thức | Chức năng |
-| :--- | :---: | :--- |
-| `/` | `GET` | Giao diện Web 5 tab (`templates/index.html`) |
-| `/model-info` | `GET` | Thông số bộ dữ liệu, số đặc trưng và tóm tắt hiệu năng 5-fold CV |
-| `/analyze` | `POST` | Phân tích 1 URL: trả về điểm DT/Surrogate/RF/Hybrid, giải phẫu URL, phương trình Zero-Blackbox, bảng 24 đặc trưng và dấu hiệu |
-| `/analyze-batch` | `POST` | Phân tích hàng loạt tối đa 20 URL |
-| `/analyze-message` | `POST` | Bóc tách tự động tối đa 20 URL từ đoạn tin nhắn SMS/Zalo thô (≤ 8.000 ký tự) và phân tích toàn bộ |
-| `/evaluation-report` | `GET` | Trả về `reports/latest_evaluation.json` cùng danh sách biểu đồ PNG sẵn có |
-| `/reports/figures/<filename>` | `GET` | Phục vụ an toàn 4 tệp PNG trong `ALLOWED_FIGURES` (chặn mọi đường dẫn ngoài danh sách) |
+Chi tiết mã băm `SHA-256` từng tệp gốc và quy tắc chuẩn hóa được lưu tại [`data/PROVENANCE.md`](data/PROVENANCE.md).
+
+- **Hannousse & Yahiouche (2021)** — *Engineering Applications of Artificial Intelligence*, 104, 104347 (`https://doi.org/10.1016/j.engappai.2021.104347`, giấy phép CC BY 4.0): `11.426` URL vào `data/urls.csv`.
+- **PhishVN v3.1.1 — Vu (2026)** — *Data in Brief*, 68, 113195 (`https://doi.org/10.1016/j.dib.2026.113195`, giấy phép CC BY 4.0): `4.152` URL đã xác minh vào `data/urls.csv` và `1.022` URL độc lập vào `data/vn_eval.csv`.
+- **OpenPhish Community Feed** (`https://openphish.com/`): `300` URL lừa đảo mới vào `data/urls.csv`.
+
+Sau khi loại `1` URL trùng lặp, tập `data/urls.csv` gồm **`15.877` URL** thuộc `9.464` tên miền gốc (`7.790` an toàn, `8.087` lừa đảo; chênh lệch HTTPS `7,97%`). Giao điểm tên miền gốc giữa `urls.csv` và `vn_eval.csv` bằng **`0`**.
 
 ---
 
-## Nguồn dữ liệu & Kiểm toán minh bạch
+## Kết quả đánh giá chính (`reports/latest_evaluation.json`)
 
-Chi tiết SHA-256 từng tệp gốc và quy tắc chuẩn hóa được ghi đầy đủ trong [`data/PROVENANCE.md`](data/PROVENANCE.md).
+### 1. Đối chứng 8 mô hình (trung bình đánh giá chéo 5 phần tách theo tên miền gốc)
 
-| Nguồn | Tài liệu / Mã định danh | Giấy phép | Vai trò trong bộ dữ liệu |
-| :--- | :--- | :--- | :--- |
-| **Hannousse & Yahiouche (2021)** | *Engineering Applications of Artificial Intelligence* 104, 104347 (`arXiv:2010.12847`); Hugging Face `pirocheto/phishing-url` | **CC BY 4.0** | `11.426` URL quốc tế cân bằng (đủ giao thức & đường dẫn thực) vào `data/urls.csv` |
-| **PhishVN v3.1.1 (NCSC Verified Core)** | *Data in Brief* 68 (2026) 113195 (`DOI: 10.1016/j.dib.2026.113195`); Mendeley Data (`DOI: 10.17632/b97hxbxtpd.5`) | **CC BY 4.0** | `4.152` URL VN cân bằng (`split=train`) vào `data/urls.csv`; `1.022` URL VN cân bằng (`split=val/test`) vào `data/vn_eval.csv` |
-| **OpenPhish Community Feed** | `openphish/public_feed` (ảnh chụp `2026-12-08`) | Community Feed Attribution | `300` URL phishing mới vào `data/urls.csv` |
+| Mô hình | Precision | Recall | F1 (± SD) | Recall (FPR = 5%) |
+| :--- | :---: | :---: | :---: | :---: |
+| Mô hình cơ sở theo lớp đa số | `50,94%` | `100,00%` | `67,49% ± 0,01%` | `0,00%` |
+| Bộ quy tắc thủ công | `96,28%` | `12,29%` | `20,94% ± 12,25%` | `30,27%` |
+| Hồi quy Logistic, 24 đặc trưng | `75,32%` | `66,84%` | `70,76% ± 2,15%` | `42,96%` |
+| Cây quyết định, 24 đặc trưng | `76,29%` | `82,61%` | `79,20% ± 2,15%` | `45,59%` |
+| Rừng ngẫu nhiên, 24 đặc trưng | `84,63%` | `83,15%` | `83,86% ± 2,82%` | `62,67%` |
+| Tăng cường độ dốc, 24 đặc trưng | `85,51%` | `83,32%` | `84,37% ± 2,33%` | `65,77%` |
+| Mô hình cụm ký tự | `89,79%` | `90,61%` | `90,18% ± 1,65%` | `79,56%` |
+| **Mô hình kết hợp đề xuất** | **`90,85%`** | **`91,11%`** | **`90,97% ± 1,93%`** | **`82,94%`** |
 
-- **Khử rò rỉ theo tên miền (`eTLD+1`):** Giao điểm tập tên miền `eTLD+1` giữa `data/urls.csv` (`9.464` miền) và `data/vn_eval.csv` (`700` miền) bằng **`0`**.
-- **Kiểm toán thiên lệch đường tắt (*Shortcut Bias*):** `data/urls.csv` có độ lệch `HTTPS = 7,97%`, `Path > 1 = 12,61%`; `data/vn_eval.csv` có độ lệch `HTTPS = 0,20%`, `Path > 1 = 0,19%` (`0` cảnh báo).
+### 2. Đánh giá mở rộng và kiểm thử tình huống
+- **Đóng góp 8 đặc trưng mở rộng (16 → 24):** Cây quyết định tăng `F1` từ `77,78%` lên `79,20%` (`+1,42` điểm phần trăm); Rừng ngẫu nhiên tăng từ `82,89%` lên `83,86%` (`+0,97` điểm phần trăm).
+- **Cây quyết định năm tầng giải thích:** Độ trùng khớp với mô hình kết hợp đạt `77,28% ± 3,08%`.
+- **Cảnh báo ba mức (`0,3695` – `0,6770`):** Trên `89,3%` ca kết luận dứt khoát (tách `10,7%` vùng ranh giới), `F1` nâng lên **`94,42%`** (`Precision = 94,52%`, báo nhầm `5,50%`).
+- **Tập độc lập Việt Nam (`1.022` URL, `700` miền):** `F1 = 93,29%`, `Precision = 97,04%`, `Recall = 89,82%` (báo nhầm `14/511` URL an toàn).
+- **Đánh giá theo mốc thời gian (`13.836` URL `≤ 2022` → `2.689` URL `≥ 2023` sau lọc `374` URL trùng miền):** Mô hình kết hợp giữ `F1 = 83,43%`, vượt mô hình cụm ký tự (`81,37%`), Rừng ngẫu nhiên (`64,82%`) và Cây quyết định (`49,77%`).
+- **18 kịch bản tự thiết kế:** Đạt **`11/12`** tình huống biên và **`6/6`** tình huống giả mạo tinh vi (ca duy nhất báo nhầm là `portal.vietcombank.com.vn/login` với xác suất `73,1%` do không dùng danh sách trắng cứng cho tên miền phụ).
 
----
-
-## Kết quả thực nghiệm thực tế (`reports/latest_evaluation.json`)
-
-### 1. Kiểm định chéo 5-fold theo tên miền `eTLD+1` (`data/urls.csv` — 15.877 URL) và tập độc lập `vn_eval.csv` (1.022 URL)
-
-| Mô hình | 5-Fold CV F1 (Phishing) | 5-Fold CV PR-AUC | 5-Fold CV ROC-AUC | Recall @ 5% FPR | VN-Eval F1 (`vn_eval.csv`) | VN-Eval PR-AUC |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| `majority_baseline` | `0.6749` | `0.5094` | `0.5000` | `0.0000` | `0.6667` | `0.5000` |
-| `rule_based_baseline` | `0.2094` | `0.6783` | `0.6651` | `0.3027` | `0.1275` | `0.5791` |
-| `logistic_regression` | `0.7076` | `0.8322` | `0.8145` | `0.4296` | `0.7840` | `0.8755` |
-| `decision_tree` | `0.7920` | `0.8328` | `0.8524` | `0.4559` | `0.8928` | `0.8904` |
-| `random_forest` | `0.8386` | `0.9221` | `0.9189` | `0.6267` | `0.8755` | `0.9364` |
-| `hist_gradient_boosting` | `0.8437` | `0.9287` | `0.9248` | `0.6577` | `0.8857` | `0.9508` |
-| `char_ngram_lr` | `0.9018` | `0.9628` | `0.9627` | `0.7956` | `0.9142` | `0.9759` |
-| **`hybrid_vn_char_lr` (Đề xuất)** | **`0.9097`** | **`0.9667`** | **`0.9679`** | **`0.8294`** | **`0.9329`** | **`0.9831`** |
-
-### 2. Đóng góp đặc trưng Việt Nam, Cây giải thích thay thế & Kiểm thử ca biên
-- **Ablation (16 → 24 đặc trưng Việt Nam):** Tăng `+0.0142` F1 trên `Decision Tree` và `+0.0097` F1 trên `Random Forest`.
-- **Chưng cất Cây quyết định giải thích (*Surrogate Decision Tree*, `max_depth=5`):** Độ trung thực với `Hybrid` đạt `0.7728 ± 0.0308`.
-- **Tập kiểm thử độc lập `vn_eval.csv` (1.022 URL, `0` trùng miền `eTLD+1`):** `hybrid_vn_char_lr` đạt `Precision = 0.9704`, `Recall = 0.8982`, `F1 = 0.9329`, `ROC-AUC = 0.9846` (ma trận nhầm lẫn `[TN=497, FP=14; FN=52, TP=459]`).
-- **Stress Suite & Adversarial Suite:** `hybrid_vn_char_lr` đạt **`11/12`** trên *Stress Suite* và **`6/6`** trên *Adversarial Suite* (chặn được tấn công Homoglyph Cyrillic `'о'`/`'і'`, chèn đường dẫn báo chí, subdomain giả và `@` userinfo masking — trong khi cả 3 mô hình baseline đều lọt ca `dіchvucong.gov.vn/hoso` dùng chữ `'і'` Nga). Với `portal.vietcombank.com.vn/login`, việc tách từ khóa `"login"` khỏi cổng ngân hàng HTTPS hợp lệ đã giảm xác suất cảnh báo từ `93,8%` xuống `73,06%` mà không dùng danh sách trắng cứng.
-- **Trượt thời gian (*Temporal Drift*, học `≤ 2022` trên `13.836` URL → thi `≥ 2023` trên `2.689` URL / `1.645` miền chưa từng thấy):** `hybrid_vn_char_lr` dẫn đầu với **`F1 = 0,8343`**, **`PR-AUC = 0,8873`**, **`ROC-AUC = 0,9577`** (vượt xa `char_ngram_lr` `0,8137`, `random_forest` `0,6482`, `decision_tree` `0,4977`).
-- **Hiệu chuẩn Split Conformal 95% (`α = 0,05`):** `τ_low = 0,3695`, `τ_high = 0,6770`, độ phủ quyết định `89,3%` (nhường `10,7%` sang *Abstain*), đạt **`F1 = 0,9442`** (`Precision = 0,9452`, `FPR = 5,50%`, `FNR = 5,68%`) trên các ca đã kết luận.
-
-![So sánh mô hình](reports/figures/model_comparison.png)
+![So sánh hiệu năng tám mô hình](reports/figures/model_comparison.png)
 
 ---
 
-## Hướng dẫn cài đặt & chạy cục bộ (Windows / macOS)
+## Hướng dẫn chạy cục bộ
 
-### Bước 1: Cài Python (nhớ chọn PATH trên Windows) & mở thư mục dự án
-- Tải **Python 3.11 hoặc 3.12** tại `python.org` (Windows: **bắt buộc tick ô `Add python.exe to PATH`** ở màn hình đầu trước khi bấm *Install Now*).
-- Tải hoặc clone mã nguồn dự án và mở **Windows PowerShell** bên trong thư mục `SafeLinkVN`:
-  ```powershell
-  python -m venv .venv
-  ./.venv/Scripts/python.exe -m pip install -r requirements.txt
-  ```
-- **macOS / Linux:**
-  ```bash
-  python3 -m venv .venv
-  ./.venv/bin/python -m pip install -r requirements.txt
-  ```
+### 1. Mở nhanh bản Web tĩnh (không cần cài Python)
+Mở trực tiếp tệp **`docs/index.html`** bằng Chrome, Edge hoặc Cốc Cốc.
 
-### Bước 2: Chạy Web Demo & Tiện ích trình duyệt
-- **Chạy Web Demo cục bộ (đã có sẵn `model.joblib`):**
-  - **Windows:** `./.venv/Scripts/python.exe app.py`
-  - **macOS / Linux:** `./.venv/bin/python app.py`
-  - Mở trình duyệt vào **`http://127.0.0.1:5000`**.
-- **Cài Tiện ích trình duyệt ngoại tuyến (Chrome / Microsoft Edge / Cốc Cốc):**
-  1. Mở `chrome://extensions` (hoặc `edge://extensions`).
-  2. Bật nút **Developer mode** (Chế độ dành cho nhà phát triển).
-  3. Bấm **Load unpacked** (Tải tiện ích đã giải nén) → chọn thư mục **`SafeLinkVN/extension`**.
-- **Chạy suy luận độc lập trên dòng lệnh (không cần mở Web server):**
-  ```bash
-  ./.venv/bin/python predict.py "https://dichvucong.gov.vn/p/home/dvc-trang-chu.html" "https://bit.ly/3xAbCdE" "http://v1etcombank-login.xyz/xacminh"
-  ```
-- **Chạy qua Docker (cổng `7860`):**
-  ```bash
-  docker build -t safelink-vn . && docker run -p 7860:7860 safelink-vn
-  ```
-
-### Bước 3: Chạy kiểm thử tự động (`pytest`)
-- **Windows:** `./.venv/Scripts/python.exe -m pytest -v tests/test_safelink.py`
-- **macOS / Linux:** `./.venv/bin/python -m pytest -v tests/test_safelink.py`
-
-### Bước 4: Tái lập quy trình dữ liệu, huấn luyện & xuất trọng số Web tĩnh (tùy chọn)
-> Cần cài thêm `pandas` và `pyarrow` nếu tải mới và đọc lại tệp `.parquet` từ nguồn gốc Hannousse (2021).
+### 2. Chạy Web Flask cục bộ & kiểm thử tự động
 ```bash
-python scripts/collect_datasets.py --download
+# macOS / Linux
+python3 -m venv .venv
+./.venv/bin/python -m pip install -r requirements.txt
+./.venv/bin/python app.py        # mở http://127.0.0.1:5000
+./.venv/bin/pytest -q tests/test_safelink.py
+```
+
+```powershell
+# Windows (PowerShell)
+python -m venv .venv
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+./.venv/Scripts/python.exe app.py
+./.venv/Scripts/python.exe -m pytest -v tests/test_safelink.py
+```
+
+### 3. Cài tiện ích trình duyệt ngoại tuyến
+1. Mở `chrome://extensions` (hoặc `edge://extensions`).
+2. Bật **Developer mode**.
+3. Chọn **Load unpacked** → trỏ tới thư mục **`SafeLinkVN/extension`**.
+
+### 4. Tái lập huấn luyện & xuất trọng số Web/Extension (tùy chọn)
+```bash
 python train_model.py --data data/urls.csv --vn-eval data/vn_eval.csv --model-out model.joblib --report-dir reports
 python scripts/export_web_model.py
 ```

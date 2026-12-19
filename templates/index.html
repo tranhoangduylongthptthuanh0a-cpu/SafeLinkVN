@@ -3,193 +3,228 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>SafeLink VN — Phân tích nguy cơ URL ngoại tuyến Zero-Blackbox</title>
+  <title>SafeLink VN — Kiểm tra URL ngoại tuyến</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
 </head>
 <body>
-  <main class="shell">
-    <header class="hero">
-      <p class="eyebrow">CÔNG CỤ HỌC TẬP AN TOÀN THÔNG TIN · NGOẠI TUYẾN · ZERO-BLACKBOX XAI</p>
-      <h1>SafeLink VN</h1>
-      <p class="subtitle">Phân tích chuỗi URL hoàn toàn ngoại tuyến bằng 24 đặc trưng ngữ cảnh Việt Nam và mô hình lai Char N-gram — giải phẫu từng thành phần và cộng dồn minh bạch 100%.</p>
+  <main id="app-shell" class="shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="brand-title">SafeLink VN</h1>
+          <p class="brand-tag">Kiểm tra URL ngoại tuyến</p>
+        </div>
+      </div>
+      <div id="model-chip" class="status-chip" title="Đang nạp thông số mô hình cục bộ…">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="model-badge">Đang nạp…</span>
+      </div>
     </header>
 
-    <section id="model-card" class="panel model-card" aria-live="polite">
-      <div class="model-card-header">
-        <strong>Trạng thái mô hình kiểm định cục bộ</strong>
-        <span id="model-badge" class="badge badge-info">Đang kiểm tra…</span>
-      </div>
-      <p id="model-meta" class="muted">Đang đọc thông số huấn luyện cục bộ…</p>
-    </section>
-
-    <section class="panel">
-      <div class="tabs" role="tablist" aria-label="Chế độ làm việc">
-        <button id="tab-single" class="tab active" type="button" role="tab" aria-selected="true">Phân tích 1 URL</button>
-        <button id="tab-message" class="tab" type="button" role="tab" aria-selected="false">Quét tin nhắn SMS / Zalo</button>
-        <button id="tab-qr" class="tab" type="button" role="tab" aria-selected="false">Quét mã QR (Quishing)</button>
-        <button id="tab-batch" class="tab" type="button" role="tab" aria-selected="false">Phân tích nhiều URL</button>
-        <button id="tab-benchmark" class="tab" type="button" role="tab" aria-selected="false">Minh bạch Mô hình &amp; Đối chứng</button>
+    <section class="card">
+      <div class="tabs" role="tablist" aria-label="Chế độ kiểm tra">
+        <button id="tab-single" class="tab active" type="button" role="tab" aria-selected="true">URL</button>
+        <button id="tab-message" class="tab" type="button" role="tab" aria-selected="false">Tin nhắn</button>
+        <button id="tab-qr" class="tab" type="button" role="tab" aria-selected="false">Mã QR</button>
+        <button id="tab-batch" class="tab" type="button" role="tab" aria-selected="false">Danh sách</button>
+        <button id="tab-benchmark" class="tab" type="button" role="tab" aria-selected="false">Đối chứng</button>
       </div>
 
       <div id="pane-single">
-        <label for="url-input">Đường dẫn URL cần kiểm tra</label>
-        <textarea id="url-input" maxlength="2048" placeholder="Dán chuỗi URL bắt đầu bằng http:// hoặc https://"></textarea>
-
-        <div class="samples-box">
-          <span class="samples-title">Thử nhanh 6 tình huống mẫu (an toàn, không truy cập mạng):</span>
-          <div class="samples-row">
-            <button type="button" class="sample-btn" data-url="https://dichvucong.gov.vn/p/home/dvc-trang-chu.html">Cổng .gov.vn hợp lệ</button>
-            <button type="button" class="sample-btn" data-url="https://www.vietcombank.com.vn/">Ngân hàng chính thức</button>
-            <button type="button" class="sample-btn" data-url="https://bit.ly/3xAbCdE">Link rút gọn che đích</button>
-            <button type="button" class="sample-btn" data-url="http://v1etcombank-login.xyz/xacminh">Giả mạo ngân hàng (1→i)</button>
-            <button type="button" class="sample-btn" data-url="https://dichvucong-gov-vn.info/ho-so/vneid">Giả mạo dịch vụ công</button>
-            <button type="button" class="sample-btn" data-url="http://192.0.2.45:8080/login/verify-account">Địa chỉ IP + cổng lạ</button>
+        <div class="url-bar">
+          <div class="input-wrap">
+            <input id="url-input" class="url-input" type="text" maxlength="2048" placeholder="Dán liên kết bắt đầu bằng http:// hoặc https://" aria-label="Đường dẫn URL cần kiểm tra">
+            <div class="inline-actions">
+              <button id="paste-url-btn" class="inline-btn" type="button">Dán</button>
+              <button id="clear-url-btn" class="inline-btn" type="button" hidden aria-label="Xóa">✕</button>
+            </div>
           </div>
+          <button id="analyze-button" class="primary-btn" type="button">Phân tích</button>
         </div>
 
-        <button id="analyze-button" class="primary-btn" type="button">Phân tích chuỗi URL</button>
+        <div class="samples-row">
+          <span class="samples-label">Mẫu nhanh:</span>
+          <button type="button" class="sample-chip" data-url="https://dichvucong.gov.vn/p/home/dvc-trang-chu.html">dichvucong.gov.vn</button>
+          <button type="button" class="sample-chip" data-url="https://www.vietcombank.com.vn/">vietcombank.com.vn</button>
+          <button type="button" class="sample-chip" data-url="https://bit.ly/3xAbCdE">bit.ly/3xAbCdE</button>
+          <button type="button" class="sample-chip" data-url="http://v1etcombank-login.xyz/xacminh">v1etcombank-login.xyz</button>
+        </div>
       </div>
 
       <div id="pane-message" hidden>
-        <label for="message-input">Dán nguyên đoạn tin nhắn SMS / Zalo / Email nghi ngờ</label>
-        <textarea id="message-input" rows="5" maxlength="8000" placeholder="Ví dụ: Tài khoản của bạn sắp bị khóa, truy cập http://v1etcombank-login.xyz/xacminh hoặc https://bit.ly/3xAbCdE để xác thực..."></textarea>
-        <div class="samples-box">
-          <span class="samples-title">Thử nhanh 2 mẫu tin nhắn thực tế:</span>
-          <div class="samples-row">
-            <button type="button" class="sample-btn msg-sample-btn" data-msg="TB khẩn: Tài khoản VCB của bạn có dấu hiệu bất thường. Vui lòng xác minh trước 20h tại http://v1etcombank-login.xyz/xacminh hoặc kiểm tra hồ sơ VNeID tại https://dichvucong-gov-vn.info/ho-so/vneid.">Tin nhắn giả mạo ngân hàng + VNeID</button>
-            <button type="button" class="sample-btn msg-sample-btn" data-msg="Thông báo lịch kiểm tra học kỳ I cho học sinh khối 11 xem tại https://thptthuanhoa.edu.vn/tin-tuc/thong-bao-2026 và hướng dẫn VNeID tại https://tuoitre.vn/huong-dan-cap-nhat-dichvucong-vneid-muc-2.htm.">Tin nhắn thông báo hợp lệ</button>
-          </div>
+        <div class="field-head">
+          <label for="message-input">Nội dung tin nhắn SMS / Zalo</label>
+          <button id="clear-msg-btn" class="inline-btn" type="button">Xóa</button>
         </div>
-        <button id="message-button" class="primary-btn" type="button">Bóc tách &amp; quét URL trong tin nhắn</button>
+        <textarea id="message-input" rows="4" maxlength="8000" placeholder="Dán đoạn tin nhắn chứa liên kết cần kiểm tra…"></textarea>
+        <div class="samples-row">
+          <span class="samples-label">Mẫu:</span>
+          <button type="button" class="sample-chip chip-prose msg-sample-btn" data-msg="TB khẩn: Tài khoản VCB của bạn có dấu hiệu bất thường. Vui lòng xác minh trước 20h tại http://v1etcombank-login.xyz/xacminh hoặc kiểm tra hồ sơ VNeID tại https://dichvucong-gov-vn.info/ho-so/vneid.">Tin nhắn giả mạo ngân hàng + VNeID</button>
+          <button type="button" class="sample-chip chip-prose msg-sample-btn" data-msg="Thông báo lịch tập huấn an toàn thông tin cho học sinh xem tại https://moet.gov.vn/tin-tuc/Pages/tin-hoat-dong.aspx và hướng dẫn VNeID tại https://tuoitre.vn/huong-dan-cap-nhat-dichvucong-vneid-muc-2.htm.">Tin nhắn hợp lệ</button>
+        </div>
+        <div class="action-row">
+          <button id="message-button" class="primary-btn" type="button">Tách &amp; kiểm tra</button>
+        </div>
       </div>
 
       <div id="pane-qr" hidden>
-        <label for="qr-file">Tải ảnh chứa mã QR để giải mã ngoại tuyến (PNG / JPG / WEBP)</label>
-        <div class="qr-box">
+        <label for="qr-file">Ảnh chứa mã QR (giải mã cục bộ, không mở trang đích)</label>
+        <div id="qr-dropzone" class="qr-box">
           <input id="qr-file" type="file" accept="image/png,image/jpeg,image/webp,image/*">
-          <p class="muted">Ảnh được giải mã trực tiếp bằng API trình duyệt trên máy của bạn; không gửi ảnh ra mạng và tuyệt đối không mở liên kết bên trong mã QR.</p>
+          <p class="muted">Chọn hoặc kéo-thả ảnh PNG / JPG / WEBP.</p>
           <div id="qr-output" class="snapshot-bar" hidden></div>
         </div>
       </div>
 
       <div id="pane-batch" hidden>
-        <label for="batch-input">Danh sách URL (mỗi dòng 1 URL, tối đa 20 dòng)</label>
-        <textarea id="batch-input" rows="6" placeholder="https://thptthuanhoa.edu.vn/thong-bao&#10;https://bit.ly/3xAbCdE&#10;http://v1etcombank-login.xyz/xacminh"></textarea>
-        <button id="batch-button" class="primary-btn" type="button">Phân tích danh sách</button>
+        <div class="field-head">
+          <label for="batch-input">Mỗi dòng một URL (tối đa 20 dòng)</label>
+          <button id="clear-batch-btn" class="inline-btn" type="button">Xóa</button>
+        </div>
+        <textarea id="batch-input" rows="5" placeholder="https://vnu.edu.vn/home/&#10;https://bit.ly/3xAbCdE&#10;http://v1etcombank-login.xyz/xacminh"></textarea>
+        <div class="action-row">
+          <button id="batch-button" class="primary-btn" type="button">Kiểm tra danh sách</button>
+        </div>
       </div>
 
-      <div id="pane-benchmark" hidden>
-        <p class="muted">Hiển thị toàn bộ kết quả thực nghiệm thật từ <code>reports/latest_evaluation.json</code> (kiểm định chéo 5-fold theo tên miền <code>eTLD+1</code> + tập độc lập ngữ cảnh Việt Nam + 12 ca biên Stress Suite + 4 biểu đồ đối chứng).</p>
-      </div>
-
-      <p class="privacy">Cam kết an toàn: SafeLink VN chỉ đọc văn bản chuỗi URL, tuyệt đối không gửi yêu cầu HTTP, không phân giải DNS và không lưu lịch sử URL bạn nhập.</p>
+      <div id="pane-benchmark" hidden></div>
     </section>
 
-    <p id="message" role="status" class="message"></p>
+    <p id="message" role="status" class="status-msg"></p>
 
-    <section id="result" class="panel result" aria-live="polite" hidden>
-      <div class="result-head">
-        <span id="risk-badge" class="badge"></span>
-        <span id="reg-domain" class="domain-pill"></span>
+    <section id="result" class="card result-card" aria-live="polite" hidden>
+      <div class="verdict-section">
+        <div class="verdict-top">
+          <div class="verdict-left">
+            <span id="risk-badge" class="risk-pill"></span>
+            <span id="reg-domain" class="domain-label"></span>
+          </div>
+          <span id="risk-meter-pct" class="verdict-score">—</span>
+        </div>
+        <h2 id="risk" class="verdict-title"></h2>
+        <p id="action-advice" class="verdict-advice"></p>
+
+        <div class="meter-wrap">
+          <div class="meter-track" aria-hidden="true">
+            <div id="rm-zone-low" class="rm-zone-low" style="width: 37%"></div>
+            <div id="rm-zone-mid" class="rm-zone-mid" style="width: 31%"></div>
+            <div id="rm-zone-high" class="rm-zone-high" style="width: 32%"></div>
+            <div id="rm-needle" class="rm-needle" style="left: 0%"></div>
+          </div>
+          <div class="meter-ticks">
+            <span>An toàn</span>
+            <span id="rm-tick-mid">Cần kiểm tra thêm (37% – 68%)</span>
+            <span>Nguy cơ cao</span>
+          </div>
+        </div>
+        <p id="disagreement-note" class="disagreement" hidden>Cây quyết định giải thích và Mô hình kết hợp nhận định khác nhau ở mốc 50%; ưu tiên Mô hình kết hợp.</p>
       </div>
-      <h2 id="risk"></h2>
-      <p id="disagreement-note" class="disagreement" hidden>Lưu ý: Cây quyết định và Mô hình lai đang cho nhận định khác nhau ở ngưỡng 50%. Hệ thống ưu tiên Mô hình lai và mở toàn bộ phép tính bên dưới để kiểm chứng.</p>
 
-      <h3>1. Giải phẫu cấu trúc chuỗi URL</h3>
-      <div class="anatomy-wrap">
+      <div class="result-block">
+        <h3 class="block-title">Cấu trúc URL</h3>
         <div id="anatomy-strip" class="anatomy-strip"></div>
         <div id="anatomy-alerts" class="anatomy-alerts"></div>
       </div>
 
-      <div class="scores-grid">
-        <div class="score-box score-box-hybrid">
-          <span class="score-label">Hybrid VN + Char N-gram (Chuẩn chính)</span>
-          <strong id="score-hybrid" class="score-value"></strong>
-        </div>
-        <div class="score-box">
-          <span class="score-label">Random Forest (Đối chứng cụm cây)</span>
-          <strong id="score-rf" class="score-value"></strong>
-        </div>
-        <div class="score-box">
-          <span class="score-label">Decision Tree / Surrogate</span>
-          <strong id="score-dt" class="score-value"></strong>
-        </div>
+      <div class="result-block">
+        <h3 class="block-title">Dấu hiệu chính</h3>
+        <ul id="signals" class="signals-list"></ul>
       </div>
 
-      <div id="snapshot-bar" class="snapshot-bar"></div>
+      <details id="tech-details" class="tech-details">
+        <summary>Chi tiết kỹ thuật (24 đặc trưng, phương trình &amp; cây quyết định)</summary>
 
-      <div id="zbb-section" hidden>
-        <h3>2. Phương trình cộng dồn minh bạch 100% (Zero-Blackbox)</h3>
-        <div class="equation-box">
-          <div id="equation-terms" class="equation-terms"></div>
-          <div id="equation-verify" class="eq-verify"></div>
-        </div>
-
-        <h3>3. Biểu đồ cân bằng hai chiều (Kéo về An toàn ↔ Kéo về Lừa đảo)</h3>
-        <div class="waterfall-grid">
-          <div class="wf-col">
-            <p class="wf-title wf-title-safe">Kéo về AN TOÀN (−Δz)</p>
-            <div id="wf-safe"></div>
+        <div class="scores-grid">
+          <div class="score-box">
+            <span class="score-label">Mô hình lai (Chính)</span>
+            <strong id="score-hybrid" class="score-value"></strong>
           </div>
-          <div class="wf-col">
-            <p class="wf-title wf-title-risk">Kéo về LỪA ĐẢO (+Δz)</p>
-            <div id="wf-risk"></div>
+          <div class="score-box">
+            <span class="score-label">Rừng ngẫu nhiên</span>
+            <strong id="score-rf" class="score-value"></strong>
+          </div>
+          <div class="score-box">
+            <span class="score-label">Cây QĐ / Cây 5 tầng</span>
+            <strong id="score-dt" class="score-value"></strong>
           </div>
         </div>
-      </div>
 
-      <h3>4. Cụm ký tự nổi bật theo hai chiều (Char N-gram TF-IDF)</h3>
-      <div class="ngram-columns">
-        <div>
-          <span class="samples-title">Kéo về Lừa đảo (+):</span>
-          <div id="ngrams" class="ngram-chips"></div>
-        </div>
-        <div>
-          <span class="samples-title">Kéo về An toàn (−):</span>
-          <div id="safe-ngrams" class="ngram-chips"></div>
-        </div>
-      </div>
+        <div id="snapshot-bar" class="snapshot-bar"></div>
 
-      <details id="audit-details" class="audit-details">
-        <summary>Xem bảng kiểm toán đầy đủ 24 đặc trưng (Giá trị x, TB μ, Z-score, Trọng số w, Đóng góp w·z)</summary>
-        <div class="table-wrap">
-          <table class="batch-table audit-table">
-            <thead>
-              <tr>
-                <th>Đặc trưng (24 chiều)</th>
-                <th>Giá trị (x)</th>
-                <th>TB mẫu (μ)</th>
-                <th>Z-score</th>
-                <th>Trọng số (w)</th>
-                <th>Đóng góp log-odds</th>
-              </tr>
-            </thead>
-            <tbody id="audit-tbody"></tbody>
-          </table>
+        <div id="zbb-section" hidden>
+          <p class="sub-heading">Phương trình cộng tuyến tính</p>
+          <div class="equation-box">
+            <div id="equation-terms" class="equation-terms"></div>
+            <div id="equation-verify" class="eq-verify"></div>
+          </div>
+
+          <p class="sub-heading">Đóng góp hai chiều (An toàn ↔ Lừa đảo)</p>
+          <div class="waterfall-grid">
+            <div class="wf-col">
+              <p class="wf-title wf-title-safe">Kéo về An toàn (−Δz)</p>
+              <div id="wf-safe"></div>
+            </div>
+            <div class="wf-col">
+              <p class="wf-title wf-title-risk">Kéo về Lừa đảo (+Δz)</p>
+              <div id="wf-risk"></div>
+            </div>
+          </div>
         </div>
+
+        <p class="sub-heading">Cụm ký tự nổi bật</p>
+        <div class="ngram-columns">
+          <div>
+            <span class="samples-label">Kéo về Lừa đảo (+):</span>
+            <div id="ngrams" class="ngram-chips"></div>
+          </div>
+          <div>
+            <span class="samples-label">Kéo về An toàn (−):</span>
+            <div id="safe-ngrams" class="ngram-chips"></div>
+          </div>
+        </div>
+
+        <details id="audit-details" class="audit-details">
+          <summary>Bảng 24 đặc trưng (Giá trị, Trung bình mẫu, Z, Trọng số, Đóng góp)</summary>
+          <div class="table-wrap">
+            <table class="clean-table audit-table">
+              <thead>
+                <tr>
+                  <th>Đặc trưng</th>
+                  <th>Giá trị</th>
+                  <th>TB mẫu</th>
+                  <th>Điểm Z</th>
+                  <th>Trọng số</th>
+                  <th>Đóng góp</th>
+                </tr>
+              </thead>
+              <tbody id="audit-tbody"></tbody>
+            </table>
+          </div>
+        </details>
+
+        <p class="sub-heading">Luật cây quyết định giải thích (5 tầng)</p>
+        <ol id="reasons" class="reasons-list"></ol>
       </details>
-
-      <h3>5. Dấu hiệu cấu trúc nổi bật</h3>
-      <ul id="signals" class="signals-list"></ul>
-
-      <h3>6. Đường đi giải thích tiếng Việt (Cây quyết định thay thế chưng cất từ Hybrid)</h3>
-      <ol id="reasons" class="reasons-list"></ol>
-
-      <p id="caution" class="caution"></p>
     </section>
 
-    <section id="batch-result" class="panel" aria-live="polite" hidden>
-      <h2 id="batch-title">Kết quả phân tích hàng loạt</h2>
+    <section id="batch-result" class="card" aria-live="polite" hidden>
+      <h2 id="batch-title" class="verdict-title" style="margin-top:0">Kết quả danh sách</h2>
       <p id="batch-summary" class="muted"></p>
       <div class="table-wrap">
-        <table class="batch-table">
+        <table class="clean-table">
           <thead>
             <tr>
-              <th>URL</th>
-              <th>Tên miền gốc (eTLD+1)</th>
+              <th>Liên kết</th>
+              <th>Tên miền gốc</th>
               <th>Mức cảnh báo</th>
-              <th>Điểm DT / RF / Hybrid</th>
-              <th>Chi tiết</th>
+              <th>Điểm lai</th>
+              <th></th>
             </tr>
           </thead>
           <tbody id="batch-tbody"></tbody>
@@ -197,58 +232,96 @@
       </div>
     </section>
 
-    <section id="benchmark-panel" class="panel benchmark-panel" aria-live="polite" hidden>
-      <h2>Báo cáo đối chứng thực nghiệm &amp; minh bạch mô hình</h2>
-      <p id="bench-summary" class="muted">Đang tải dữ liệu đối chứng…</p>
+    <section id="benchmark-panel" class="card" aria-live="polite" hidden>
+      <h2 class="verdict-title" style="margin-top:0">Kết quả thử nghiệm &amp; đối chứng</h2>
+      <p id="bench-summary" class="muted">Đang nạp số liệu đối chứng…</p>
 
-      <h3>Bảng đối chứng 8 mô hình (5-fold CV theo eTLD+1 &amp; tập độc lập vn_eval)</h3>
+      <div class="kpi-grid">
+        <div class="kpi-card">
+          <span class="kpi-label">Tập dữ liệu chính</span>
+          <strong class="kpi-num" id="kpi-urls">—</strong>
+          <span class="kpi-sub" id="kpi-domains">—</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">F1 kiểm định chéo 5 phần</span>
+          <strong class="kpi-num" id="kpi-cv-f1">—</strong>
+          <span class="kpi-sub">Mô hình lai đề xuất</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">F1 tập độc lập Việt Nam</span>
+          <strong class="kpi-num" id="kpi-vn-f1">—</strong>
+          <span class="kpi-sub">0 tên miền trùng tập huấn luyện</span>
+        </div>
+        <div class="kpi-card">
+          <span class="kpi-label">PR-AUC kiểm định</span>
+          <strong class="kpi-num" id="kpi-pr-auc">—</strong>
+          <span class="kpi-sub">Kiểm định tách tên miền gốc</span>
+        </div>
+      </div>
+
+      <p class="sub-heading">Đối chứng 8 mô hình (Kiểm định chéo 5 phần &amp; tập độc lập Việt Nam)</p>
       <div class="table-wrap">
-        <table class="batch-table">
+        <table class="clean-table">
           <thead>
             <tr>
               <th>Mô hình</th>
-              <th>CV F1 (Phishing)</th>
+              <th>CV F1</th>
               <th>CV PR-AUC</th>
               <th>CV ROC-AUC</th>
               <th>Recall @ 5% FPR</th>
-              <th>VN-Eval F1</th>
-              <th>VN-Eval PR-AUC</th>
+              <th>VN F1</th>
+              <th>VN PR-AUC</th>
             </tr>
           </thead>
           <tbody id="bench-models-tbody"></tbody>
         </table>
       </div>
 
-      <h3>Kiểm thử 12 tình huống biên Việt Nam (Stress Suite — Hybrid VN + Char N-gram)</h3>
-      <div id="stress-grid" class="stress-grid"></div>
-
-      <h3>Bảo chứng Conformal Prediction (95%), Trượt thời gian (Temporal Drift) &amp; Đối kháng</h3>
+      <p class="sub-heading">Ngưỡng cảnh báo 3 mức &amp; kiểm định theo mốc thời gian</p>
       <div id="conformal-summary" class="conformal-summary-box"></div>
       <div class="table-wrap" id="temporal-wrap" hidden>
-        <table class="batch-table">
+        <table class="clean-table">
           <thead>
             <tr>
-              <th>Mô hình (Huấn luyện ≤ 2022 → Kiểm thử ≥ 2023)</th>
-              <th>Temporal F1</th>
-              <th>Temporal Precision</th>
-              <th>Temporal Recall</th>
-              <th>Temporal PR-AUC</th>
-              <th>Temporal ROC-AUC</th>
+              <th>Mô hình (Huấn luyện ≤ 2022 → Kiểm thử ≥ 2023 · 2.689 URL)</th>
+              <th>F1</th>
+              <th>Precision</th>
+              <th>Recall</th>
+              <th>PR-AUC</th>
+              <th>ROC-AUC</th>
             </tr>
           </thead>
           <tbody id="temporal-tbody"></tbody>
         </table>
       </div>
-      <div id="adversarial-grid" class="stress-grid"></div>
 
-      <h3>4 Biểu đồ đánh giá thực nghiệm</h3>
+      <details class="audit-details" style="margin-top:14px">
+        <summary>Chi tiết 12 tình huống biên và 6 tình huống giả mạo tinh vi</summary>
+        <p class="sub-heading">12 tình huống biên ngữ cảnh Việt Nam</p>
+        <div id="stress-grid" class="stress-grid"></div>
+        <p class="sub-heading">6 tình huống giả mạo tinh vi</p>
+        <div id="adversarial-grid" class="stress-grid"></div>
+      </details>
+
+      <p class="sub-heading">4 biểu đồ kết quả thử nghiệm (nhấp để phóng to)</p>
       <div id="figures-grid" class="figures-grid"></div>
     </section>
 
-    <footer>Sản phẩm nghiên cứu thử nghiệm · Phân tích ngoại tuyến Zero-Blackbox · Không thay thế xác minh qua kênh chính thức</footer>
+    <footer>SafeLink VN · Phân tích tĩnh 100% cục bộ, không gửi URL ra mạng · Không thay thế xác minh qua kênh chính thức</footer>
   </main>
 
+  <div id="img-lightbox" class="lightbox-modal" hidden role="dialog" aria-modal="true">
+    <div class="lightbox-inner">
+      <div class="lightbox-bar">
+        <span id="lightbox-caption"></span>
+        <button id="lightbox-close" class="inline-btn" type="button">Đóng ✕</button>
+      </div>
+      <img id="lightbox-img" src="" alt="">
+    </div>
+  </div>
+
   <script>
+    const appShell = document.getElementById('app-shell');
     const tabSingle = document.getElementById('tab-single');
     const tabMessage = document.getElementById('tab-message');
     const tabQr = document.getElementById('tab-qr');
@@ -261,7 +334,9 @@
     const paneBenchmark = document.getElementById('pane-benchmark');
 
     const urlInput = document.getElementById('url-input');
+    const clearUrlBtn = document.getElementById('clear-url-btn');
     const msgInput = document.getElementById('message-input');
+    const qrDropzone = document.getElementById('qr-dropzone');
     const qrFileInput = document.getElementById('qr-file');
     const qrOutput = document.getElementById('qr-output');
     const batchInput = document.getElementById('batch-input');
@@ -274,7 +349,84 @@
     const benchmarkPanel = document.getElementById('benchmark-panel');
     const messageEl = document.getElementById('message');
 
+    const lightbox = document.getElementById('img-lightbox');
+    const lightboxImg = document.getElementById('lightbox-img');
+    const lightboxCaption = document.getElementById('lightbox-caption');
+
+    const MODEL_NAME_VI = {
+      majority_baseline: 'Mô hình cơ sở theo lớp đa số',
+      rule_based_baseline: 'Bộ quy tắc thủ công',
+      decision_tree: 'Cây quyết định (24 đặc trưng)',
+      logistic_regression: 'Hồi quy Logistic (24 đặc trưng)',
+      random_forest: 'Rừng ngẫu nhiên (24 đặc trưng)',
+      hist_gradient_boosting: 'Tăng cường độ dốc (24 đặc trưng)',
+      char_ngram_lr: 'Char N-gram LR (thuần cụm ký tự)',
+      hybrid_vn_char_lr: 'Mô hình Lai đề xuất (24 đặc trưng + N-gram)',
+    };
+
+    const BINARY_STATE_LABELS = {
+      uses_https: ['Không dùng giao thức HTTPS', 'Có dùng giao thức HTTPS'],
+      host_is_ip: ['Không dùng địa chỉ IP trực tiếp', 'Dùng địa chỉ IP thay tên miền'],
+      has_punycode: ['Không dùng tên miền quốc tế hóa (IDN)', 'Dùng tên miền quốc tế hóa (Punycode xn--)'],
+      has_suspicious_word: ['Không chứa từ khóa nhạy cảm tiếng Anh', 'Chứa từ khóa nhạy cảm tiếng Anh'],
+      uses_shortener: ['Không dùng dịch vụ rút gọn URL', 'Dùng dịch vụ rút gọn URL'],
+      has_unusual_port: ['Không dùng cổng mạng bất thường', 'Có cổng mạng khác 80/443'],
+      has_vn_suspicious_word: ['Không chứa từ khóa lừa đảo tiếng Việt', 'Chứa từ khóa lừa đảo tiếng Việt'],
+      is_vn_official_tld: ['Không thuộc hậu tố .gov.vn / .edu.vn', 'Thuộc hậu tố chính thức .gov.vn / .edu.vn'],
+      brand_in_host_wrong_domain: ['Tên miền không chứa thương hiệu ngoài miền gốc', 'Tên miền chứa thương hiệu ngoài miền chính thức'],
+      brand_in_path_with_action: ['Đường dẫn không gài thương hiệu kèm hành động', 'Đường dẫn chứa thương hiệu kèm từ khóa xác minh'],
+      fake_gov_edu_pattern: ['Không có mẫu giả mạo gov.vn / dichvucong', 'Chứa mẫu giả mạo cơ quan nhà nước / giáo dục'],
+    };
+
     let BENCHMARK_LOADED = false;
+
+    function syncClearBtn() {
+      clearUrlBtn.hidden = !urlInput.value;
+    }
+    urlInput.addEventListener('input', syncClearBtn);
+
+    document.getElementById('paste-url-btn').addEventListener('click', async () => {
+      try {
+        const text = await navigator.clipboard.readText();
+        if (text) {
+          urlInput.value = text.trim();
+          syncClearBtn();
+          urlInput.focus();
+        }
+      } catch {
+        messageEl.textContent = 'Trình duyệt chưa cấp quyền clipboard; hãy nhấn Ctrl+V (hoặc Cmd+V).';
+      }
+    });
+
+    clearUrlBtn.addEventListener('click', () => {
+      urlInput.value = '';
+      syncClearBtn();
+      resultBox.hidden = true;
+      messageEl.textContent = '';
+      urlInput.focus();
+    });
+    document.getElementById('clear-msg-btn').addEventListener('click', () => {
+      msgInput.value = '';
+      batchResultBox.hidden = true;
+      messageEl.textContent = '';
+      msgInput.focus();
+    });
+    document.getElementById('clear-batch-btn').addEventListener('click', () => {
+      batchInput.value = '';
+      batchResultBox.hidden = true;
+      messageEl.textContent = '';
+      batchInput.focus();
+    });
+
+    urlInput.addEventListener('keydown', (ev) => {
+      if (ev.key === 'Enter') {
+        ev.preventDefault();
+        analyzeBtn.click();
+      }
+    });
+
+    document.getElementById('lightbox-close').addEventListener('click', () => { lightbox.hidden = true; });
+    lightbox.addEventListener('click', (ev) => { if (ev.target === lightbox) lightbox.hidden = true; });
 
     function setTab(mode) {
       const modes = {
@@ -290,6 +442,7 @@
         tab.setAttribute('aria-selected', String(active));
         pane.hidden = !active;
       });
+      appShell.classList.toggle('shell-wide', mode === 'benchmark');
       messageEl.textContent = '';
       if (mode === 'benchmark') {
         resultBox.hidden = true;
@@ -307,9 +460,10 @@
     tabBatch.addEventListener('click', () => setTab('batch'));
     tabBenchmark.addEventListener('click', () => setTab('benchmark'));
 
-    document.querySelectorAll('.sample-btn:not(.msg-sample-btn)').forEach((btn) => {
+    document.querySelectorAll('.sample-chip:not(.msg-sample-btn)').forEach((btn) => {
       btn.addEventListener('click', () => {
         urlInput.value = btn.dataset.url || '';
+        syncClearBtn();
         setTab('single');
         analyzeBtn.click();
       });
@@ -324,10 +478,10 @@
     });
 
     function riskBadgeText(level) {
-      if (level === 'high') return 'NGUY CƠ CAO';
-      if (level === 'medium') return 'CẦN KIỂM TRA THÊM';
-      if (level === 'low') return 'NGUY CƠ THẤP';
-      return 'LỖI ĐẦU VÀO';
+      if (level === 'high') return 'Nguy cơ cao';
+      if (level === 'medium') return 'Cần kiểm tra thêm';
+      if (level === 'low') return 'An toàn';
+      return 'Lỗi đầu vào';
     }
 
     function fmtPct(val) {
@@ -338,6 +492,41 @@
       if (val === null || val === undefined) return '—';
       const n = Number(val);
       return `${n >= 0 ? '+' : ''}${n.toFixed(digits)}`;
+    }
+
+    function formatFactorDisplay(item) {
+      if (item.kind === 'feature' && BINARY_STATE_LABELS[item.name]) {
+        const isZero = /^x=0(?:\.0+)?\b/.test(item.detail || '');
+        return BINARY_STATE_LABELS[item.name][isZero ? 0 : 1];
+      }
+      return item.label;
+    }
+
+    function adviceForResult(data) {
+      if (data.risk_level === 'high') {
+        return 'Không đăng nhập hoặc nhập OTP; hãy tự mở ứng dụng hoặc gõ trực tiếp địa chỉ chính thức để đối chiếu.';
+      }
+      if (data.risk_level === 'medium') {
+        return 'Chưa đủ cơ sở kết luận dứt khoát (hoặc liên kết đang rút gọn); hãy đối chiếu tên miền gốc qua kênh chính thức.';
+      }
+      return 'Chưa phát hiện dấu hiệu giả mạo cấu trúc rõ rệt; vẫn nên kiểm tra lại tên miền gốc trước khi nhập thông tin.';
+    }
+
+    function renderRiskMeter(score, conf) {
+      const tauLow = conf && typeof conf.tau_low === 'number' ? conf.tau_low : 0.3695;
+      const tauHigh = conf && typeof conf.tau_high === 'number' ? conf.tau_high : 0.6770;
+      const lowPct = Math.round(tauLow * 100);
+      const midPct = Math.max(5, Math.round((tauHigh - tauLow) * 100));
+      const highPct = Math.max(5, 100 - lowPct - midPct);
+
+      document.getElementById('rm-zone-low').style.width = `${lowPct}%`;
+      document.getElementById('rm-zone-mid').style.width = `${midPct}%`;
+      document.getElementById('rm-zone-high').style.width = `${highPct}%`;
+      document.getElementById('rm-tick-mid').textContent = `Cần kiểm tra thêm (${lowPct}% – ${lowPct + midPct}%)`;
+
+      const pctVal = Math.max(0, Math.min(100, Number(score || 0) * 100));
+      document.getElementById('risk-meter-pct').textContent = `${pctVal.toFixed(1)}%`;
+      document.getElementById('rm-needle').style.left = `${pctVal.toFixed(1)}%`;
     }
 
     function renderAnatomy(anatomy) {
@@ -360,13 +549,13 @@
       };
 
       addSeg('Giao thức', `${anatomy.scheme}://`, anatomy.scheme_status);
-      if (anatomy.userinfo) addSeg('Userinfo (@)', `${anatomy.userinfo}@`, 'danger');
+      if (anatomy.userinfo) addSeg('Tiền tố ẩn (@)', `${anatomy.userinfo}@`, 'danger');
       if (anatomy.subdomain) addSeg('Miền con', `${anatomy.subdomain}.`, anatomy.subdomain_status);
-      addSeg('Tên miền gốc (eTLD+1)', anatomy.registered_domain, anatomy.registered_domain_status, true);
+      addSeg('Tên miền gốc', anatomy.registered_domain, anatomy.registered_domain_status, true);
       if (anatomy.port) addSeg('Cổng', `:${anatomy.port}`, anatomy.port_status);
       if (anatomy.path && anatomy.path !== '/') addSeg('Đường dẫn', anatomy.path, anatomy.path_query_status);
       else if (anatomy.path === '/') addSeg('Đường dẫn', '/', 'neutral');
-      if (anatomy.query) addSeg('Truy vấn', `?${anatomy.query}`, anatomy.path_query_status);
+      if (anatomy.query) addSeg('Tham số', `?${anatomy.query}`, anatomy.path_query_status);
 
       if (anatomy.brand_note) {
         const pill = document.createElement('span');
@@ -377,7 +566,7 @@
       if (anatomy.is_idn) {
         const pill = document.createElement('span');
         pill.className = 'anatomy-idn-pill';
-        pill.textContent = `Punycode ASCII: ${anatomy.ascii_host}`;
+        pill.textContent = `IDN (Punycode): ${anatomy.ascii_host}`;
         alerts.appendChild(pill);
       }
     }
@@ -415,21 +604,19 @@
         return sp;
       };
       eqTerms.append(
-        makeTerm(`Gốc b = ${fmtSigned(s.intercept)}`),
+        makeTerm(`b = ${fmtSigned(s.intercept)}`),
         makeOp('+'),
-        makeTerm(`24 đặc trưng VN = ${fmtSigned(s.numeric_total)}`),
+        makeTerm(`24 đặc trưng = ${fmtSigned(s.numeric_total)}`),
         makeOp('+'),
-        makeTerm(`Char N-gram (${s.active_ngram_count} cụm) = ${fmtSigned(s.char_ngram_total)}`),
+        makeTerm(`Cụm ký tự (${s.active_ngram_count}) = ${fmtSigned(s.char_ngram_total)}`),
         makeOp('='),
         makeTerm(`z = ${fmtSigned(s.total_logit)}`),
         makeOp('→'),
-        makeTerm(`σ(z) = ${(s.reconstructed_prob * 100).toFixed(2)}%`)
+        makeTerm(`${(s.reconstructed_prob * 100).toFixed(2)}%`)
       );
-      let verifyText =
-        `✓ Khôi phục chính xác 100% từ trọng số gốc (sai số số học = ${s.verification_error.toExponential(2)} · Zero-Blackbox)`;
+      let verifyText = `Khớp trọng số cục bộ (sai số ${Number(s.verification_error || 0).toExponential(2)})`;
       if (conformal) {
-        const zoneVi = conformal.zone === 'low' ? 'An toàn' : (conformal.zone === 'high' ? 'Nguy cơ cao' : 'Bất định (Abstain)');
-        verifyText += ` · Ngưỡng Conformal ${conformal.confidence_pct}%: An toàn ≤ ${conformal.tau_low.toFixed(3)} | Nguy cơ cao ≥ ${conformal.tau_high.toFixed(3)} (Vùng hiện tại: ${zoneVi})`;
+        verifyText += ` · Ngưỡng 3 mức: ≤ ${conformal.tau_low.toFixed(3)} / ≥ ${conformal.tau_high.toFixed(3)}`;
       }
       eqVerify.textContent = verifyText;
 
@@ -451,7 +638,7 @@
           meta.className = 'wf-meta';
           const lbl = document.createElement('span');
           lbl.className = 'wf-label';
-          lbl.textContent = item.label;
+          lbl.textContent = formatFactorDisplay(item);
           const val = document.createElement('span');
           val.className = `wf-val ${isRisk ? 'pos-val' : 'neg-val'}`;
           val.textContent = fmtSigned(item.contribution);
@@ -459,7 +646,7 @@
 
           const detail = document.createElement('div');
           detail.className = 'wf-detail';
-          detail.textContent = item.detail;
+          detail.textContent = item.kind === 'ngram' ? 'Cụm 3–5 ký tự (TF-IDF)' : item.detail;
 
           const track = document.createElement('div');
           track.className = 'wf-track';
@@ -478,7 +665,7 @@
       (zbb.all_numeric_contributions || []).forEach((item) => {
         const tr = document.createElement('tr');
         const tdName = document.createElement('td');
-        tdName.textContent = `${item.label_vi} (${item.feature})`;
+        tdName.textContent = item.label_vi;
         const tdVal = document.createElement('td');
         tdVal.className = 'num-cell';
         tdVal.textContent = item.value;
@@ -505,9 +692,7 @@
       if (!items || !items.length) {
         const span = document.createElement('span');
         span.className = 'muted';
-        span.textContent = safeMode
-          ? 'Không có cụm ký tự kéo về an toàn.'
-          : 'Không có cụm ký tự kéo về phishing.';
+        span.textContent = 'Không có cụm nổi bật.';
         box.appendChild(span);
         return;
       }
@@ -525,14 +710,24 @@
       if (!items || !items.length) {
         const li = document.createElement('li');
         li.className = 'signal-item signal-info';
-        li.textContent = 'Không thấy dấu hiệu cảnh báo trong bộ quy tắc gợi ý. Điều này không đồng nghĩa URL an toàn.';
+        const dot = document.createElement('span');
+        dot.className = 'signal-dot';
+        const txt = document.createElement('span');
+        txt.textContent = 'Không phát hiện dấu hiệu rủi ro rõ rệt trong cấu trúc chuỗi URL.';
+        li.append(dot, txt);
         list.appendChild(li);
         return;
       }
-      items.forEach((item) => {
+      const rank = { high: 0, medium: 1, info: 2 };
+      const top = [...items].sort((a, b) => (rank[a.level] ?? 2) - (rank[b.level] ?? 2)).slice(0, 4);
+      top.forEach((item) => {
         const li = document.createElement('li');
         li.className = `signal-item signal-${item.level || 'info'}`;
-        li.textContent = item.text;
+        const dot = document.createElement('span');
+        dot.className = 'signal-dot';
+        const txt = document.createElement('span');
+        txt.textContent = item.text;
+        li.append(dot, txt);
         list.appendChild(li);
       });
     }
@@ -540,7 +735,7 @@
     function fillReasons(items) {
       const list = document.getElementById('reasons');
       list.replaceChildren();
-      const rows = items && items.length ? items : ['Mô hình không trả về nhánh giải thích.'];
+      const rows = items && items.length ? items : ['Không có luật bổ sung từ cây quyết định giải thích.'];
       rows.forEach((text) => {
         const li = document.createElement('li');
         li.textContent = text;
@@ -551,28 +746,30 @@
     function renderSingleResult(data) {
       const badge = document.getElementById('risk-badge');
       badge.textContent = riskBadgeText(data.risk_level);
-      badge.className = `badge badge-${data.risk_level}`;
-      document.getElementById('reg-domain').textContent = `Tên miền gốc (eTLD+1): ${data.registered_domain}`;
+      badge.className = `risk-pill risk-pill-${data.risk_level}`;
+      document.getElementById('reg-domain').textContent = data.registered_domain;
       document.getElementById('risk').textContent = data.risk_label;
+      document.getElementById('action-advice').textContent = adviceForResult(data);
       document.getElementById('disagreement-note').hidden = Boolean(data.model_agreement);
 
+      const primaryScore = data.hybrid_score ?? data.ensemble_score ?? data.phishing_score;
+      renderRiskMeter(primaryScore, data.conformal);
       renderAnatomy(data.anatomy);
-      document.getElementById('score-hybrid').textContent = fmtPct(data.hybrid_score);
+      document.getElementById('score-hybrid').textContent = fmtPct(data.hybrid_score ?? data.ensemble_score);
       document.getElementById('score-rf').textContent = fmtPct(data.ensemble_score);
-      document.getElementById('score-dt').textContent = `${fmtPct(data.phishing_score)} / ${fmtPct(data.surrogate_score)}`;
+      document.getElementById('score-dt').textContent = `${fmtPct(data.phishing_score)} / ${fmtPct(data.surrogate_score ?? data.phishing_score)}`;
 
       const snap = data.feature_snapshot || {};
       document.getElementById('snapshot-bar').textContent =
         `Độ dài URL: ${snap.url_length ?? '—'} · Miền con thực: ${snap.subdomain_count ?? '—'} · ` +
-        `Entropy host: ${snap.host_entropy ?? '—'} · Độ giống thương hiệu: ${snap.brand_typosquat_similarity !== undefined ? `${(snap.brand_typosquat_similarity * 100).toFixed(0)}%` : '—'} · ` +
-        `Thời gian suy luận: ${data.latency_ms !== undefined ? `${data.latency_ms} ms` : '—'}`;
+        `Độ ngẫu nhiên tên miền: ${snap.host_entropy ?? '—'} · Độ giống thương hiệu: ${snap.brand_typosquat_similarity !== undefined ? `${(snap.brand_typosquat_similarity * 100).toFixed(0)}%` : '—'} · ` +
+        `Thời gian xử lý: ${data.latency_ms !== undefined ? `${data.latency_ms} ms` : '—'}`;
 
       renderZeroBlackbox(data.zero_blackbox, data.conformal);
       fillNgrams('ngrams', data.suspicious_ngrams, false);
       fillNgrams('safe-ngrams', data.safe_ngrams, true);
       fillSignals(data.signals);
       fillReasons(data.reasons);
-      document.getElementById('caution').textContent = data.caution;
 
       resultBox.hidden = false;
     }
@@ -587,7 +784,7 @@
       }
       const sum = data.summary;
       document.getElementById('batch-summary').textContent =
-        `Tổng ${data.results.length} URL · Nguy cơ cao: ${sum.high} · Cần kiểm tra thêm: ${sum.medium} · Nguy cơ thấp: ${sum.low} · Lỗi: ${sum.error}`;
+        `${data.results.length} liên kết · Nguy cơ cao: ${sum.high} · Cần kiểm tra thêm: ${sum.medium} · An toàn: ${sum.low} · Lỗi: ${sum.error}`;
 
       const tbody = document.getElementById('batch-tbody');
       tbody.replaceChildren();
@@ -602,23 +799,23 @@
 
         const tdRisk = document.createElement('td');
         const span = document.createElement('span');
-        span.className = `badge badge-${item.risk_level}`;
-        span.textContent = item.error ? `LỖI: ${item.error}` : riskBadgeText(item.risk_level);
+        span.className = `risk-pill risk-pill-${item.risk_level}`;
+        span.textContent = item.error ? `Lỗi: ${item.error}` : riskBadgeText(item.risk_level);
         tdRisk.appendChild(span);
 
         const tdScore = document.createElement('td');
-        tdScore.textContent = item.error
-          ? '—'
-          : `${fmtPct(item.phishing_score)} / ${fmtPct(item.ensemble_score)} / ${fmtPct(item.hybrid_score)}`;
+        tdScore.className = 'num-cell';
+        tdScore.textContent = item.error ? '—' : fmtPct(item.hybrid_score ?? item.ensemble_score);
 
         const tdAct = document.createElement('td');
         if (!item.error) {
           const btn = document.createElement('button');
           btn.type = 'button';
           btn.className = 'mini-btn';
-          btn.textContent = 'Xem giải phẫu';
+          btn.textContent = 'Chi tiết';
           btn.addEventListener('click', () => {
             urlInput.value = item.url;
+            syncClearBtn();
             setTab('single');
             renderSingleResult(item);
             resultBox.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -636,31 +833,30 @@
     }
 
     async function loadModelInfo() {
+      const chip = document.getElementById('model-chip');
       const badge = document.getElementById('model-badge');
-      const meta = document.getElementById('model-meta');
       try {
         const res = await fetch('/model-info');
         const info = await res.json();
         if (!info.available) {
+          chip.className = `status-chip ${info.model_loaded ? '' : 'is-error'}`;
           badge.textContent = info.model_loaded ? 'Đã nạp mô hình' : 'Chưa huấn luyện';
-          badge.className = `badge ${info.model_loaded ? 'badge-medium' : 'badge-high'}`;
-          meta.textContent = info.message;
+          chip.title = info.message;
           return;
         }
-        badge.textContent = 'Sẵn sàng kiểm tra (Zero-Blackbox)';
-        badge.className = 'badge badge-low';
-        const dtF1 = info.decision_tree_f1 ? `${(info.decision_tree_f1.mean * 100).toFixed(1)}%` : 'N/A';
-        const hyF1 = info.hybrid_f1 ? `${(info.hybrid_f1.mean * 100).toFixed(1)}%` : 'N/A';
-        const prAuc = info.hybrid_pr_auc ? `${(info.hybrid_pr_auc.mean * 100).toFixed(1)}%` : 'N/A';
-        const surrFid = info.surrogate_fidelity ? `${(info.surrogate_fidelity.mean * 100).toFixed(1)}%` : 'N/A';
-        meta.textContent =
-          `Dữ liệu: ${info.unique_urls} URL / ${info.unique_registered_domains} eTLD+1 · ` +
-          `${info.feature_count_total} đặc trưng · 5-fold F1: DT ${dtF1}, Hybrid ${hyF1} (PR-AUC ${prAuc}) · ` +
-          `Surrogate Fidelity: ${surrFid}.`;
+        chip.className = 'status-chip is-ready';
+        badge.textContent = 'Ngoại tuyến · Sẵn sàng';
+        const hyF1 = info.hybrid_f1 ? `${(info.hybrid_f1.mean * 100).toFixed(1)}%` : '—';
+        const prAuc = info.hybrid_pr_auc ? `${(info.hybrid_pr_auc.mean * 100).toFixed(1)}%` : '—';
+        chip.title = `${Number(info.unique_urls || 0).toLocaleString('vi-VN')} URL · ${info.feature_count_total} đặc trưng · F1 ${hyF1} (PR-AUC ${prAuc})`;
       } catch {
-        badge.textContent = 'Không đọc được thông tin';
-        badge.className = 'badge badge-medium';
+        chip.className = 'status-chip is-error';
+        badge.textContent = 'Lỗi kết nối cục bộ';
       }
+    }
+
+    function predLabelVi(val) {
+      return Number(val) === 1 ? 'Lừa đảo' : 'An toàn';
     }
 
     async function loadBenchmarkReport() {
@@ -673,7 +869,7 @@
         const res = await fetch('/evaluation-report');
         const payload = await res.json();
         if (!payload.available) {
-          sumEl.textContent = 'Chưa tìm thấy báo cáo reports/latest_evaluation.json.';
+          sumEl.textContent = 'Chưa tìm thấy dữ liệu báo cáo thử nghiệm.';
           return;
         }
         BENCHMARK_LOADED = true;
@@ -683,18 +879,27 @@
         const dtDelta = abl.decision_tree ? abl.decision_tree.delta_f1_phishing : 0;
         const rfDelta = abl.random_forest ? abl.random_forest.delta_f1_phishing : 0;
         sumEl.textContent =
-          `Tập chính: ${ds.unique_urls} URL (${ds.unique_registered_domains} miền eTLD+1) · ` +
-          `Ablation 16→24 đặc trưng VN: +${(dtDelta * 100).toFixed(2)}% F1 (DT), +${(rfDelta * 100).toFixed(2)}% F1 (RF) · ` +
-          `VN-Eval độc lập: ${(rep.vn_eval || {}).rows_after_domain_dedup || 0} URL.`;
+          `Tập chuẩn hóa: ${Number(ds.unique_urls || 0).toLocaleString('vi-VN')} URL (${Number(ds.unique_registered_domains || 0).toLocaleString('vi-VN')} tên miền gốc) · ` +
+          `Bổ sung 8 đặc trưng VN: +${(dtDelta * 100).toFixed(2)}% F1 (Cây QĐ), +${(rfDelta * 100).toFixed(2)}% F1 (Rừng NN) · ` +
+          `Tập độc lập VN: ${(rep.vn_eval || {}).rows_after_domain_dedup || 0} URL.`;
 
-        modelsTbody.replaceChildren();
         const cv = rep.cv_models || {};
         const vn = (rep.vn_eval || {}).models || {};
+        const hyCv = cv.hybrid_vn_char_lr || {};
+        const hyVn = vn.hybrid_vn_char_lr || {};
+        document.getElementById('kpi-urls').textContent = `${Number(ds.unique_urls || 0).toLocaleString('vi-VN')} URL`;
+        document.getElementById('kpi-domains').textContent = `${Number(ds.unique_registered_domains || 0).toLocaleString('vi-VN')} tên miền gốc`;
+        document.getElementById('kpi-cv-f1').textContent = hyCv.f1_phishing ? `${(hyCv.f1_phishing.mean * 100).toFixed(2)}%` : '—';
+        document.getElementById('kpi-vn-f1').textContent = hyVn.f1_phishing !== undefined ? `${(Number(hyVn.f1_phishing) * 100).toFixed(2)}%` : '—';
+        document.getElementById('kpi-pr-auc').textContent = hyCv.pr_auc ? `${(hyCv.pr_auc.mean * 100).toFixed(2)}%` : '—';
+
+        modelsTbody.replaceChildren();
         Object.entries(cv).forEach(([name, m]) => {
           const v = vn[name] || {};
           const tr = document.createElement('tr');
+          if (name === 'hybrid_vn_char_lr') tr.className = 'row-highlight';
           const cells = [
-            name,
+            MODEL_NAME_VI[name] || name,
             m.f1_phishing ? m.f1_phishing.mean.toFixed(4) : '—',
             m.pr_auc ? m.pr_auc.mean.toFixed(4) : '—',
             m.roc_auc ? m.roc_auc.mean.toFixed(4) : '—',
@@ -720,7 +925,7 @@
           const card = document.createElement('div');
           card.className = 'stress-card';
           const badge = document.createElement('span');
-          badge.className = `badge ${ok ? 'badge-low' : 'badge-high'}`;
+          badge.className = `risk-pill ${ok ? 'risk-pill-low' : 'risk-pill-high'}`;
           badge.textContent = ok ? 'ĐẠT' : 'LỆCH';
           const sc = document.createElement('strong');
           sc.textContent = ` ${c.scenario}`;
@@ -729,7 +934,7 @@
           u.textContent = c.defanged_url;
           const meta = document.createElement('div');
           meta.className = 'muted';
-          meta.textContent = `Chuẩn=${c.expected_label} | Hybrid=${hybPred} | RF=${(c.predictions || {}).random_forest} | DT=${(c.predictions || {}).decision_tree}`;
+          meta.textContent = `Kỳ vọng: ${predLabelVi(c.expected_label)} · Mô hình lai: ${predLabelVi(hybPred)} · Rừng NN: ${predLabelVi((c.predictions || {}).random_forest)} · Cây QĐ: ${predLabelVi((c.predictions || {}).decision_tree)}`;
           card.append(badge, sc, u, meta);
           stressGrid.appendChild(card);
         });
@@ -738,12 +943,12 @@
         const conf = rep.conformal_calibration || {};
         if (conf.tau_low !== undefined) {
           confBox.textContent =
-            `Conformal ${((conf.confidence_level || 0.95) * 100).toFixed(0)}%: ` +
-            `Ngưỡng An toàn ≤ ${conf.tau_low} | Ngưỡng Nguy cơ cao ≥ ${conf.tau_high} · ` +
-            `Độ phủ quyết định (Coverage): ${(conf.coverage_rate * 100).toFixed(1)}% (Bất định Abstain: ${(conf.abstain_rate * 100).toFixed(1)}%) · ` +
-            `Trên các ca đã kết luận: F1=${conf.selective_f1}, Precision=${conf.selective_precision}, FPR=${(conf.selective_fpr * 100).toFixed(2)}%, FNR=${(conf.selective_fnr * 100).toFixed(2)}%.`;
+            `Ngưỡng cảnh báo 3 mức: ` +
+            `An toàn ≤ ${conf.tau_low} | Nguy cơ cao ≥ ${conf.tau_high} · ` +
+            `Kết luận dứt khoát ${(conf.coverage_rate * 100).toFixed(1)}% (Vùng kiểm tra thêm ${(conf.abstain_rate * 100).toFixed(1)}%) · ` +
+            `F1 (vùng kết luận dứt khoát) = ${(conf.selective_f1 * 100).toFixed(2)}%, Precision = ${(conf.selective_precision * 100).toFixed(2)}%, báo nhầm = ${(conf.selective_fpr * 100).toFixed(2)}%.`;
         } else {
-          confBox.textContent = 'Chưa có thông số hiệu chuẩn Conformal.';
+          confBox.textContent = 'Chưa có thông số ngưỡng cảnh báo 3 mức.';
         }
 
         const tempWrap = document.getElementById('temporal-wrap');
@@ -754,8 +959,9 @@
           tempWrap.hidden = false;
           Object.entries(tdDrift.models).forEach(([mName, vals]) => {
             const tr = document.createElement('tr');
+            if (mName === 'hybrid_vn_char_lr') tr.className = 'row-highlight';
             const cells = [
-              `${mName} (n=${tdDrift.test_rows}, ${tdDrift.test_unique_domains} miền)`,
+              MODEL_NAME_VI[mName] || mName,
               Number(vals.f1_phishing || 0).toFixed(4),
               Number(vals.precision_phishing || 0).toFixed(4),
               Number(vals.recall_phishing || 0).toFixed(4),
@@ -784,8 +990,8 @@
           const card = document.createElement('div');
           card.className = 'stress-card';
           const badge = document.createElement('span');
-          badge.className = `badge ${ok ? 'badge-low' : 'badge-high'}`;
-          badge.textContent = ok ? 'CHẶN ĐƯỢC' : 'LỌT';
+          badge.className = `risk-pill ${ok ? 'risk-pill-low' : 'risk-pill-high'}`;
+          badge.textContent = ok ? 'ĐẠT' : 'LỌT';
           const sc = document.createElement('strong');
           sc.textContent = ` ${c.scenario}`;
           const u = document.createElement('div');
@@ -793,17 +999,17 @@
           u.textContent = c.defanged_url;
           const meta = document.createElement('div');
           meta.className = 'muted';
-          meta.textContent = `Hybrid=${hybPred} | RF=${(c.predictions || {}).random_forest} | DT=${(c.predictions || {}).decision_tree}`;
+          meta.textContent = `Mô hình lai: ${predLabelVi(hybPred)} · Rừng NN: ${predLabelVi((c.predictions || {}).random_forest)} · Cây QĐ: ${predLabelVi((c.predictions || {}).decision_tree)}`;
           card.append(badge, sc, u, meta);
           advGrid.appendChild(card);
         });
 
         figGrid.replaceChildren();
         const captions = {
-          'model_comparison.png': 'Hình 1: So sánh 8 mô hình (5-fold CV theo eTLD+1)',
-          'roc_pr_curves.png': 'Hình 2: Đường cong ROC và Precision-Recall',
-          'ablation_vn_features.png': 'Hình 3: Đóng góp nhóm 24 đặc trưng Việt Nam (Ablation)',
-          'confusion_matrix_comparison.png': 'Hình 4: Ma trận nhầm lẫn trên các mô hình chính',
+          'model_comparison.png': 'Hình 1: So sánh hiệu năng 8 mô hình (kiểm định chéo 5 phần theo tên miền gốc)',
+          'roc_pr_curves.png': 'Hình 2: Đường cong ROC và Precision–Recall',
+          'ablation_vn_features.png': 'Hình 3: Đóng góp 8 đặc trưng ngữ cảnh Việt Nam (16 → 24)',
+          'confusion_matrix_comparison.png': 'Hình 4: Ma trận nhầm lẫn ngoài mẫu',
         };
         (payload.available_figures || []).forEach((fname) => {
           const fig = document.createElement('figure');
@@ -814,17 +1020,23 @@
           const cap = document.createElement('figcaption');
           cap.textContent = captions[fname] || fname;
           fig.append(img, cap);
+          fig.addEventListener('click', () => {
+            lightboxImg.src = img.src;
+            lightboxImg.alt = cap.textContent;
+            lightboxCaption.textContent = cap.textContent;
+            lightbox.hidden = false;
+          });
           figGrid.appendChild(fig);
         });
       } catch {
-        sumEl.textContent = 'Không tải được báo cáo thực nghiệm.';
+        sumEl.textContent = 'Không tải được báo cáo thử nghiệm.';
       }
     }
 
     analyzeBtn.addEventListener('click', async () => {
       resultBox.hidden = true;
       batchResultBox.hidden = true;
-      messageEl.textContent = 'Đang phân tích chuỗi URL ngoại tuyến…';
+      messageEl.textContent = 'Đang phân tích…';
       try {
         const response = await fetch('/analyze', {
           method: 'POST',
@@ -832,7 +1044,7 @@
           body: JSON.stringify({ url: urlInput.value })
         });
         const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Không thể phân tích URL.');
+        if (!response.ok) throw new Error(data.error || 'Không thể phân tích liên kết.');
         renderSingleResult(data);
         messageEl.textContent = '';
       } catch (error) {
@@ -843,7 +1055,7 @@
     msgBtn.addEventListener('click', async () => {
       resultBox.hidden = true;
       batchResultBox.hidden = true;
-      messageEl.textContent = 'Đang bóc tách URL và phân tích ngoại tuyến…';
+      messageEl.textContent = 'Đang phân tích…';
       try {
         const response = await fetch('/analyze-message', {
           method: 'POST',
@@ -852,7 +1064,7 @@
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Không thể phân tích tin nhắn.');
-        renderBatchRows('Kết quả bóc tách & quét URL từ tin nhắn', data);
+        renderBatchRows('Kết quả quét liên kết từ tin nhắn', data);
         messageEl.textContent = '';
       } catch (error) {
         messageEl.textContent = error.message;
@@ -862,7 +1074,7 @@
     batchBtn.addEventListener('click', async () => {
       resultBox.hidden = true;
       batchResultBox.hidden = true;
-      messageEl.textContent = 'Đang phân tích danh sách URL ngoại tuyến…';
+      messageEl.textContent = 'Đang phân tích…';
       const urls = batchInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
       try {
         const response = await fetch('/analyze-batch', {
@@ -872,21 +1084,20 @@
         });
         const data = await response.json();
         if (!response.ok) throw new Error(data.error || 'Không thể phân tích danh sách.');
-        renderBatchRows('Kết quả phân tích hàng loạt', data);
+        renderBatchRows('Kết quả kiểm tra danh sách', data);
         messageEl.textContent = '';
       } catch (error) {
         messageEl.textContent = error.message;
       }
     });
 
-    qrFileInput.addEventListener('change', async () => {
-      const file = qrFileInput.files && qrFileInput.files[0];
+    async function handleQrFile(file) {
       if (!file) return;
       resultBox.hidden = true;
       batchResultBox.hidden = true;
       qrOutput.hidden = false;
       if (!('BarcodeDetector' in window)) {
-        qrOutput.textContent = 'Trình duyệt này chưa bật BarcodeDetector. Hãy dùng Chrome / Edge / Cốc Cốc phiên bản mới, hoặc dán chuỗi URL trực tiếp ở tab Phân tích 1 URL.';
+        qrOutput.textContent = 'Trình duyệt hiện tại chưa hỗ trợ quét mã QR trực tiếp. Hãy dùng Chrome / Edge / Cốc Cốc mới hoặc dán URL vào tab URL.';
         return;
       }
       try {
@@ -901,11 +1112,23 @@
         qrOutput.textContent = `Nội dung giải mã ngoại tuyến: ${decoded}`;
         if (/^https?:\/\//i.test(decoded)) {
           urlInput.value = decoded;
+          syncClearBtn();
+          setTab('single');
           analyzeBtn.click();
         }
       } catch (err) {
         qrOutput.textContent = `Không thể giải mã ảnh QR: ${err.message || err}`;
       }
+    }
+
+    qrFileInput.addEventListener('change', () => handleQrFile(qrFileInput.files && qrFileInput.files[0]));
+    qrDropzone.addEventListener('dragover', (ev) => { ev.preventDefault(); qrDropzone.classList.add('drag-over'); });
+    qrDropzone.addEventListener('dragleave', () => qrDropzone.classList.remove('drag-over'));
+    qrDropzone.addEventListener('drop', (ev) => {
+      ev.preventDefault();
+      qrDropzone.classList.remove('drag-over');
+      const file = ev.dataTransfer && ev.dataTransfer.files && ev.dataTransfer.files[0];
+      if (file) handleQrFile(file);
     });
 
     loadModelInfo();

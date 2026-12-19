@@ -2,18 +2,29 @@
 <html lang="vi">
 <head>
   <meta charset="utf-8">
-  <title>SafeLink VN Extension</title>
+  <title>SafeLink VN</title>
   <link rel="stylesheet" href="./popup.css">
 </head>
 <body>
   <main class="ext-wrap">
     <div class="ext-head">
-      <strong>SafeLink VN</strong>
+      <div class="ext-brand">
+        <span class="ext-logo" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="m9 12 2 2 4-4"/>
+          </svg>
+        </span>
+        <strong>SafeLink VN</strong>
+      </div>
       <span id="ext-status" class="pill pill-info">Đang nạp…</span>
     </div>
-    <p class="ext-sub">Kiểm tra URL 100% ngoại tuyến ngay trong trình duyệt.</p>
+    <p class="ext-sub">Kiểm tra đường dẫn ngoại tuyến ngay trên trình duyệt, không gửi dữ liệu ra mạng.</p>
     <textarea id="ext-url" rows="3" placeholder="Dán đường dẫn http:// hoặc https://"></textarea>
-    <button id="ext-check" type="button" disabled>Phân tích ngay</button>
+    <div class="ext-actions">
+      <button id="ext-check" class="btn-primary" type="button" disabled>Phân tích ngay</button>
+      <button id="ext-clear" class="btn-ghost" type="button">Xóa</button>
+    </div>
     <div id="ext-result" class="ext-res" hidden>
       <div class="ext-row">
         <span id="ext-badge" class="pill"></span>

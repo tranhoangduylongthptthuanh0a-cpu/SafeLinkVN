@@ -668,7 +668,7 @@
       }
     ]
   },
-  "decision_tree_rules_file": "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/decision_tree_rules.txt",
+  "decision_tree_rules_file": "reports/decision_tree_rules.txt",
   "vn_eval": {
     "total_rows_loaded": 1022,
     "rows_after_domain_dedup": 1022,
@@ -1046,12 +1046,12 @@
     "total_false_positives": 2085,
     "total_false_negatives": 1406,
     "exported_rows": 100,
-    "csv_path": "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/error_analysis.csv"
+    "csv_path": "reports/error_analysis.csv"
   },
   "figures": [
-    "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/figures/model_comparison.png",
-    "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/figures/ablation_vn_features.png",
-    "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/figures/roc_pr_curves.png",
-    "/Users/van/Downloads/SafeLinkVN_KHKT_2026-2027/SafeLinkVN/reports/figures/confusion_matrix_comparison.png"
+    "reports/figures/model_comparison.png",
+    "reports/figures/ablation_vn_features.png",
+    "reports/figures/roc_pr_curves.png",
+    "reports/figures/confusion_matrix_comparison.png"
   ]
 }

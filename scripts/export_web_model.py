@@ -43,6 +43,20 @@ def _serialize_tree(clf) -> dict:
     }
 
 
+def _sanitize_report_for_web(report: dict) -> dict:
+    """Strip host-specific absolute filesystem paths before writing static web artifacts."""
+    cleaned = json.loads(json.dumps(report))
+    if isinstance(cleaned.get("decision_tree_rules_file"), str):
+        cleaned["decision_tree_rules_file"] = "reports/decision_tree_rules.txt"
+    err = cleaned.get("error_analysis")
+    if isinstance(err, dict) and isinstance(err.get("csv_path"), str):
+        err["csv_path"] = "reports/error_analysis.csv"
+    figs = cleaned.get("figures")
+    if isinstance(figs, list):
+        cleaned["figures"] = [f"reports/figures/{Path(str(p)).name}" for p in figs]
+    return cleaned
+
+
 def export_web_model(
     model_path: Path = ROOT / "model.joblib",
     report_path: Path = ROOT / "reports" / "latest_evaluation.json",
@@ -66,7 +80,7 @@ def export_web_model(
     char_coefs = coefs[num_dim:]
     vocab_coef = [round(float(char_coefs[idx]), 6) for _, idx in ordered_vocab]
 
-    report = json.loads(report_path.read_text(encoding="utf-8"))
+    report = _sanitize_report_for_web(json.loads(report_path.read_text(encoding="utf-8")))
     vn_eval_hyb = (report.get("vn_eval") or {}).get("models", {}).get("hybrid_vn_char_lr", {})
 
     payload = {
@@ -112,12 +126,21 @@ def export_web_model(
     }
 
     out_path.parent.mkdir(parents=True, exist_ok=True)
-    out_path.write_text(json.dumps(payload, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    payload_json = json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+    out_path.write_text(payload_json, encoding="utf-8")
 
-    # Sync static benchmark report, figures, and stylesheet into docs/ so static hosting matches app.py
+    # Sync static benchmark report, figures, offline JS bundle, and stylesheet into docs/ so both HTTP hosting and file:// double-click work identically
     docs_dir = out_path.parent
-    if report_path.exists():
-        shutil.copy2(report_path, docs_dir / "evaluation_report.json")
+    report_json = json.dumps(report, ensure_ascii=False, separators=(",", ":"))
+    (docs_dir / "evaluation_report.json").write_text(report_json, encoding="utf-8")
+    offline_js = (
+        "window.SAFELINK_OFFLINE_MODEL="
+        + payload_json.replace("</script", "<\\/script")
+        + ";\nwindow.SAFELINK_OFFLINE_REPORT="
+        + report_json.replace("</script", "<\\/script")
+        + ";\n"
+    )
+    (docs_dir / "offline_data.js").write_text(offline_js, encoding="utf-8")
     figures_src = report_path.parent / "figures"
     figures_dst = docs_dir / "figures"
     figures_dst.mkdir(parents=True, exist_ok=True)

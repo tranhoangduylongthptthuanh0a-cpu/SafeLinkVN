@@ -794,19 +794,19 @@
     let riskLabel;
     if (isShortener && !shortenerHasCue) {
       riskLevel = "medium";
-      riskLabel = "Cần kiểm tra thêm — Link rút gọn bị che tên miền đích (chưa thể kết luận ngoại tuyến)";
+      riskLabel = "Cần kiểm tra thêm — Liên kết rút gọn đang ẩn tên miền đích (chưa thể kết luận ngoại tuyến)";
     } else if (isShortener && shortenerHasCue && primaryScore >= tauHigh) {
       riskLevel = "high";
-      riskLabel = "Nguy cơ cao — Link rút gọn kèm từ khóa lừa đảo/mạo danh trong đường dẫn";
+      riskLabel = "Nguy cơ cao — Liên kết rút gọn kèm từ khóa mạo danh trong đường dẫn";
     } else if (primaryScore >= tauHigh) {
       riskLevel = "high";
-      riskLabel = "Nguy cơ cao — Vượt ngưỡng bảo chứng Conformal phía phishing";
+      riskLabel = "Nguy cơ cao — Vượt ngưỡng cảnh báo lừa đảo";
     } else if (primaryScore <= tauLow && dtRes.prob < 0.75) {
       riskLevel = "low";
-      riskLabel = "Nguy cơ thấp theo cấu trúc chuỗi — Thuộc vùng an toàn Conformal";
+      riskLabel = "An toàn theo cấu trúc chuỗi — Chưa thấy dấu hiệu giả mạo";
     } else {
       riskLevel = "medium";
-      riskLabel = "Vùng bất định Conformal (Abstain) — Cần kiểm tra thêm trước khi bấm";
+      riskLabel = "Cần kiểm tra thêm — Nằm trong vùng lưỡng lự, chưa đủ cơ sở kết luận chắc chắn";
     }
 
     const t1 = typeof performance !== "undefined" ? performance.now() : Date.now();
