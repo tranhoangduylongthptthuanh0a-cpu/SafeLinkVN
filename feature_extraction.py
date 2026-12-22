@@ -592,7 +592,7 @@ def build_human_signals(features: dict[str, float]) -> list[dict[str, str]]:
     if features.get("has_punycode"):
         signals.append({
             "level": "medium",
-            "text": "Hostname dùng mã hóa punycode (xn--) hoặc ký tự Unicode, cần kiểm tra kỹ ký tự đồng dạng.",
+            "text": "Tên máy chủ dùng mã hóa Punycode (xn--) hoặc ký tự Unicode, cần kiểm tra kỹ ký tự đồng hình.",
         })
     if features.get("has_unusual_port"):
         signals.append({
@@ -602,11 +602,7 @@ def build_human_signals(features: dict[str, float]) -> list[dict[str, str]]:
     if features.get("uses_shortener"):
         signals.append({
             "level": "medium",
-            "text": (
-                "Dùng dịch vụ rút gọn URL nên hệ thống ngoại tuyến chưa thấy tên miền đích thực tế. "
-                "Gợi ý: thêm dấu '+' sau link bit.ly/...+ hoặc xem trước đích bằng unshorten.it / "
-                "checkshorturl.com rồi dán URL đích thật vào SafeLink VN."
-            ),
+            "text": "Dùng dịch vụ rút gọn URL nên chưa thấy tên miền đích; hãy kiểm tra địa chỉ đích qua kênh chính thức trước khi mở.",
         })
     if features.get("has_vn_suspicious_word"):
         signals.append({

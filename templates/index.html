@@ -123,7 +123,7 @@
             <span>Nguy cơ cao</span>
           </div>
         </div>
-        <p id="disagreement-note" class="disagreement" hidden>Cây quyết định giải thích và Mô hình kết hợp nhận định khác nhau ở mốc 50%; ưu tiên Mô hình kết hợp.</p>
+        <p id="disagreement-note" class="disagreement" hidden>Cây 5 tầng minh họa nhận định khác Hồi quy Logistic kết hợp ở mốc 50%; ưu tiên bảng điểm mô hình chính.</p>
       </div>
 
       <div class="result-block">
@@ -142,7 +142,7 @@
 
         <div class="scores-grid">
           <div class="score-box">
-            <span class="score-label">Mô hình lai (Chính)</span>
+            <span class="score-label">Hồi quy Logistic kết hợp (Chính)</span>
             <strong id="score-hybrid" class="score-value"></strong>
           </div>
           <div class="score-box">
@@ -150,7 +150,7 @@
             <strong id="score-rf" class="score-value"></strong>
           </div>
           <div class="score-box">
-            <span class="score-label">Cây QĐ / Cây 5 tầng</span>
+            <span class="score-label">Cây quyết định / Cây 5 tầng</span>
             <strong id="score-dt" class="score-value"></strong>
           </div>
         </div>
@@ -223,7 +223,7 @@
               <th>Liên kết</th>
               <th>Tên miền gốc</th>
               <th>Mức cảnh báo</th>
-              <th>Điểm lai</th>
+              <th>Điểm rủi ro</th>
               <th></th>
             </tr>
           </thead>
@@ -243,9 +243,9 @@
           <span class="kpi-sub" id="kpi-domains">—</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">F1 kiểm định chéo 5 phần</span>
+          <span class="kpi-label">F1 đánh giá chéo 5 phần</span>
           <strong class="kpi-num" id="kpi-cv-f1">—</strong>
-          <span class="kpi-sub">Mô hình lai đề xuất</span>
+          <span class="kpi-sub">Hồi quy Logistic kết hợp</span>
         </div>
         <div class="kpi-card">
           <span class="kpi-label">F1 tập độc lập Việt Nam</span>
@@ -253,13 +253,13 @@
           <span class="kpi-sub">0 tên miền trùng tập huấn luyện</span>
         </div>
         <div class="kpi-card">
-          <span class="kpi-label">PR-AUC kiểm định</span>
+          <span class="kpi-label">PR-AUC đánh giá</span>
           <strong class="kpi-num" id="kpi-pr-auc">—</strong>
-          <span class="kpi-sub">Kiểm định tách tên miền gốc</span>
+          <span class="kpi-sub">Đánh giá tách tên miền gốc</span>
         </div>
       </div>
 
-      <p class="sub-heading">Đối chứng 8 mô hình (Kiểm định chéo 5 phần &amp; tập độc lập Việt Nam)</p>
+      <p class="sub-heading">Đối chứng 8 mô hình (Đánh giá chéo 5 phần &amp; tập độc lập Việt Nam)</p>
       <div class="table-wrap">
         <table class="clean-table">
           <thead>
@@ -277,7 +277,7 @@
         </table>
       </div>
 
-      <p class="sub-heading">Ngưỡng cảnh báo 3 mức &amp; kiểm định theo mốc thời gian</p>
+      <p class="sub-heading">Ngưỡng cảnh báo 3 mức &amp; đánh giá theo mốc thời gian</p>
       <div id="conformal-summary" class="conformal-summary-box"></div>
       <div class="table-wrap" id="temporal-wrap" hidden>
         <table class="clean-table">
@@ -296,8 +296,8 @@
       </div>
 
       <details class="audit-details" style="margin-top:14px">
-        <summary>Chi tiết 12 tình huống biên và 6 tình huống giả mạo tinh vi</summary>
-        <p class="sub-heading">12 tình huống biên ngữ cảnh Việt Nam</p>
+        <summary>Chi tiết 12 tình huống dễ nhầm lẫn và 6 tình huống giả mạo tinh vi</summary>
+        <p class="sub-heading">12 tình huống dễ nhầm lẫn ngữ cảnh Việt Nam</p>
         <div id="stress-grid" class="stress-grid"></div>
         <p class="sub-heading">6 tình huống giả mạo tinh vi</p>
         <div id="adversarial-grid" class="stress-grid"></div>
@@ -307,7 +307,7 @@
       <div id="figures-grid" class="figures-grid"></div>
     </section>
 
-    <footer>SafeLink VN · Phân tích tĩnh 100% cục bộ, không gửi URL ra mạng · Không thay thế xác minh qua kênh chính thức</footer>
+    <footer>SafeLink VN · Phân tích tĩnh cục bộ trong trình duyệt, không gửi URL ra mạng · Không thay thế xác minh qua kênh chính thức</footer>
   </main>
 
   <div id="img-lightbox" class="lightbox-modal" hidden role="dialog" aria-modal="true">
@@ -360,8 +360,8 @@
       logistic_regression: 'Hồi quy Logistic (24 đặc trưng)',
       random_forest: 'Rừng ngẫu nhiên (24 đặc trưng)',
       hist_gradient_boosting: 'Tăng cường độ dốc (24 đặc trưng)',
-      char_ngram_lr: 'Char N-gram LR (thuần cụm ký tự)',
-      hybrid_vn_char_lr: 'Mô hình Lai đề xuất (24 đặc trưng + N-gram)',
+      char_ngram_lr: 'Mô hình cụm ký tự',
+      hybrid_vn_char_lr: 'Hồi quy Logistic kết hợp (đề xuất)',
     };
 
     const BINARY_STATE_LABELS = {
@@ -494,7 +494,47 @@
       return `${n >= 0 ? '+' : ''}${n.toFixed(digits)}`;
     }
 
-    function formatFactorDisplay(item) {
+    const NEGATIVE_WEIGHT_COUNT_FEATURES = new Set([
+      'hyphen_count',
+      'dot_count',
+      'subdomain_count',
+      'path_length',
+      'query_length',
+      'query_param_count',
+    ]);
+
+    const ARTIFACT_ZERO_LABELS = {
+      is_vn_official_tld: 'Không có ưu tiên hậu tố .gov.vn / .edu.vn',
+      uses_https: 'Có dùng HTTPS (không đủ loại trừ lừa đảo)',
+      has_unusual_port: 'Không dùng cổng mạng bất thường',
+      hyphen_count: 'Ít dấu gạch nối hơn mức trung bình',
+      dot_count: 'Ít dấu chấm hơn mức trung bình',
+      subdomain_count: 'Không có hoặc ít miền con hơn mức trung bình',
+      path_length: 'Đường dẫn ngắn hơn mức trung bình',
+      query_length: 'Không có hoặc ít tham số truy vấn hơn TB',
+      query_param_count: 'Ít tham số truy vấn hơn mức trung bình',
+    };
+
+    function getNumericEntry(item, numMap) {
+      if (!numMap || !item || item.kind !== 'feature') return null;
+      return numMap.get(item.name) || null;
+    }
+
+    function isCenteringArtifact(item, numMap) {
+      if (!item || item.kind !== 'feature' || Number(item.contribution) <= 0) return false;
+      const entry = getNumericEntry(item, numMap);
+      if (!entry) return false;
+      if (item.name === 'is_vn_official_tld' && Number(entry.value) === 0) return true;
+      if (item.name === 'uses_https' && Number(entry.value) === 1) return true;
+      if (item.name === 'has_unusual_port' && Number(entry.value) === 0) return true;
+      if (NEGATIVE_WEIGHT_COUNT_FEATURES.has(item.name) && Number(entry.z_score) < 0) return true;
+      return false;
+    }
+
+    function formatFactorDisplay(item, numMap) {
+      if (isCenteringArtifact(item, numMap) && ARTIFACT_ZERO_LABELS[item.name]) {
+        return ARTIFACT_ZERO_LABELS[item.name];
+      }
       if (item.kind === 'feature' && BINARY_STATE_LABELS[item.name]) {
         const isZero = /^x=0(?:\.0+)?\b/.test(item.detail || '');
         return BINARY_STATE_LABELS[item.name][isZero ? 0 : 1];
@@ -502,8 +542,115 @@
       return item.label;
     }
 
+    function truncateMid(str, maxLen = 36) {
+      const s = String(str || '');
+      if (s.length <= maxLen) return s;
+      const head = Math.max(8, Math.floor((maxLen - 1) * 0.6));
+      const tail = Math.max(6, maxLen - 1 - head);
+      return `${s.slice(0, head)}…${s.slice(s.length - tail)}`;
+    }
+
+    function locateNgramInAnatomy(gram, anatomy) {
+      const g = String(gram || '').toLowerCase();
+      if (!g || !anatomy) return { part: 'chuỗi URL', snippet: '' };
+      const checks = [
+        ['tên miền gốc', anatomy.registered_domain || ''],
+        ['miền con', anatomy.subdomain || ''],
+        ['đường dẫn', anatomy.path || ''],
+        ['tham số truy vấn', anatomy.query ? `?${anatomy.query}` : ''],
+      ];
+      for (const [part, raw] of checks) {
+        if (raw && raw.toLowerCase().includes(g)) {
+          return { part, snippet: truncateMid(raw, 36) };
+        }
+      }
+      if (anatomy.ascii_host && anatomy.ascii_host.toLowerCase().includes(g)) {
+        return {
+          part: anatomy.is_idn ? 'tên miền mã hóa' : 'tên miền đầy đủ',
+          snippet: truncateMid(anatomy.ascii_host, 36),
+        };
+      }
+      const hostPath = `${anatomy.subdomain ? `${anatomy.subdomain}.` : ''}${anatomy.registered_domain || ''}${anatomy.path || ''}`;
+      if (hostPath && hostPath.toLowerCase().includes(g)) {
+        return { part: 'phần nối tên miền – đường dẫn', snippet: truncateMid(hostPath, 36) };
+      }
+      return { part: 'chuỗi URL', snippet: '' };
+    }
+
+    function formatFactorDetail(item, numMap, anatomy) {
+      if (item.kind === 'ngram') {
+        const loc = locateNgramInAnatomy(item.name, anatomy);
+        return loc.snippet
+          ? `Cụm 3–5 ký tự trong ${loc.part} "${loc.snippet}"`
+          : 'Cụm 3–5 ký tự trên chuỗi URL';
+      }
+      if (isCenteringArtifact(item, numMap)) {
+        return `Hiệu ứng chuẩn hóa (không phải dấu hiệu lừa đảo) · ${item.detail}`;
+      }
+      return item.detail;
+    }
+
+    function hasStrongStructuralSignal(data) {
+      return Boolean(
+        (data.anatomy && data.anatomy.brand_note) ||
+          (data.signals || []).some((s) => s.level === 'high' || s.level === 'medium')
+      );
+    }
+
+    function describeStatisticalDrivers(data) {
+      const zbb = data.zero_blackbox || {};
+      const numMap = new Map((zbb.all_numeric_contributions || []).map((e) => [e.feature, e]));
+      const seen = new Set();
+      const ngramHits = [];
+      for (const f of zbb.top_risk_factors || []) {
+        if (f.kind === 'ngram' && Number(f.contribution) >= 0.08 && !seen.has(f.name)) {
+          seen.add(f.name);
+          ngramHits.push(f.name);
+          if (ngramHits.length >= 3) break;
+        }
+      }
+      if (!ngramHits.length) {
+        for (const g of data.suspicious_ngrams || []) {
+          if (Number(g.contribution) >= 0.08 && !seen.has(g.ngram)) {
+            seen.add(g.ngram);
+            ngramHits.push(g.ngram);
+            if (ngramHits.length >= 3) break;
+          }
+        }
+      }
+      if (ngramHits.length) {
+        const groups = new Map();
+        ngramHits.forEach((gram) => {
+          const loc = locateNgramInAnatomy(gram, data.anatomy);
+          const key = `${loc.part}|${loc.snippet}`;
+          if (!groups.has(key)) groups.set(key, { loc, grams: [] });
+          groups.get(key).grams.push(`"${gram}"`);
+        });
+        const partsList = Array.from(groups.values()).map(({ loc, grams }) =>
+          loc.snippet
+            ? `${loc.part} "${loc.snippet}" (cụm ${grams.join(', ')})`
+            : `${loc.part} (cụm ${grams.join(', ')})`
+        );
+        const grouped =
+          partsList.length > 1
+            ? `${partsList.slice(0, -1).join(', ')} và ${partsList[partsList.length - 1]}`
+            : partsList[0];
+        return `Điểm tăng chủ yếu do mẫu chuỗi trong ${grouped} xuất hiện nhiều ở nhóm URL lừa đảo trong dữ liệu huấn luyện.`;
+      }
+      const realNum = (zbb.top_risk_factors || []).filter(
+        (f) => f.kind === 'feature' && !isCenteringArtifact(f, numMap) && Number(f.contribution) >= 0.15
+      );
+      if (realNum.length) {
+        return 'Điểm tăng chủ yếu do đặc điểm thống kê độ dài/độ ngẫu nhiên của chuỗi URL và mốc nền của mô hình, chưa có bằng chứng giả mạo trực tiếp.';
+      }
+      return 'Điểm tăng chủ yếu do mốc nền thống kê của mô hình và phân bố dữ liệu huấn luyện, chưa có bằng chứng giả mạo trực tiếp.';
+    }
+
     function adviceForResult(data) {
       if (data.risk_level === 'high') {
+        if (!hasStrongStructuralSignal(data)) {
+          return 'Chưa thấy dấu hiệu giả mạo trực tiếp nhưng mẫu chuỗi URL có điểm thống kê cao; hãy kiểm tra lại nguồn gửi và đối chiếu tên miền gốc trước khi mở hoặc đăng nhập.';
+        }
         return 'Không đăng nhập hoặc nhập OTP; hãy tự mở ứng dụng hoặc gõ trực tiếp địa chỉ chính thức để đối chiếu.';
       }
       if (data.risk_level === 'medium') {
@@ -571,7 +718,7 @@
       }
     }
 
-    function renderZeroBlackbox(zbb, conformal) {
+    function renderZeroBlackbox(zbb, conformal, anatomy) {
       const section = document.getElementById('zbb-section');
       const eqTerms = document.getElementById('equation-terms');
       const eqVerify = document.getElementById('equation-verify');
@@ -614,12 +761,11 @@
         makeOp('→'),
         makeTerm(`${(s.reconstructed_prob * 100).toFixed(2)}%`)
       );
-      let verifyText = `Khớp trọng số cục bộ (sai số ${Number(s.verification_error || 0).toExponential(2)})`;
-      if (conformal) {
-        verifyText += ` · Ngưỡng 3 mức: ≤ ${conformal.tau_low.toFixed(3)} / ≥ ${conformal.tau_high.toFixed(3)}`;
-      }
-      eqVerify.textContent = verifyText;
+      eqVerify.textContent = conformal
+        ? `Ngưỡng 3 mức: An toàn ≤ ${(conformal.tau_low * 100).toFixed(2)}% · Nguy cơ cao ≥ ${(conformal.tau_high * 100).toFixed(2)}% · Mốc nền chuẩn hóa b = ${fmtSigned(s.intercept)}`
+        : `Mốc nền chuẩn hóa b = ${fmtSigned(s.intercept)}`;
 
+      const numMap = new Map((zbb.all_numeric_contributions || []).map((e) => [e.feature, e]));
       const allTop = [...(zbb.top_safe_factors || []), ...(zbb.top_risk_factors || [])];
       const maxAbs = Math.max(0.05, ...allTop.map((x) => Math.abs(x.contribution)));
 
@@ -638,7 +784,7 @@
           meta.className = 'wf-meta';
           const lbl = document.createElement('span');
           lbl.className = 'wf-label';
-          lbl.textContent = formatFactorDisplay(item);
+          lbl.textContent = formatFactorDisplay(item, numMap);
           const val = document.createElement('span');
           val.className = `wf-val ${isRisk ? 'pos-val' : 'neg-val'}`;
           val.textContent = fmtSigned(item.contribution);
@@ -646,7 +792,7 @@
 
           const detail = document.createElement('div');
           detail.className = 'wf-detail';
-          detail.textContent = item.kind === 'ngram' ? 'Cụm 3–5 ký tự (TF-IDF)' : item.detail;
+          detail.textContent = formatFactorDetail(item, numMap, anatomy);
 
           const track = document.createElement('div');
           track.className = 'wf-track';
@@ -659,8 +805,15 @@
         });
       };
 
+      const sortedRisk = [...(zbb.top_risk_factors || [])].sort((a, b) => {
+        const aArt = isCenteringArtifact(a, numMap) ? 1 : 0;
+        const bArt = isCenteringArtifact(b, numMap) ? 1 : 0;
+        if (aArt !== bArt) return aArt - bArt;
+        return Number(b.contribution) - Number(a.contribution);
+      });
+
       renderCol(wfSafe, zbb.top_safe_factors, false);
-      renderCol(wfRisk, zbb.top_risk_factors, true);
+      renderCol(wfRisk, sortedRisk, true);
 
       (zbb.all_numeric_contributions || []).forEach((item) => {
         const tr = document.createElement('tr');
@@ -704,23 +857,40 @@
       });
     }
 
-    function fillSignals(items) {
+    function fillSignals(data) {
       const list = document.getElementById('signals');
       list.replaceChildren();
-      if (!items || !items.length) {
-        const li = document.createElement('li');
-        li.className = 'signal-item signal-info';
-        const dot = document.createElement('span');
-        dot.className = 'signal-dot';
-        const txt = document.createElement('span');
-        txt.textContent = 'Không phát hiện dấu hiệu rủi ro rõ rệt trong cấu trúc chuỗi URL.';
-        li.append(dot, txt);
-        list.appendChild(li);
-        return;
-      }
+      const items = (data && data.signals) || [];
+      const riskSignals = items.filter((s) => s.level === 'high' || s.level === 'medium');
+      const infoSignals = items.filter((s) => s.level !== 'high' && s.level !== 'medium');
       const rank = { high: 0, medium: 1, info: 2 };
-      const top = [...items].sort((a, b) => (rank[a.level] ?? 2) - (rank[b.level] ?? 2)).slice(0, 4);
-      top.forEach((item) => {
+
+      let toRender;
+      if (riskSignals.length > 0) {
+        toRender = [...items].sort((a, b) => (rank[a.level] ?? 2) - (rank[b.level] ?? 2)).slice(0, 4);
+      } else if (data && (data.risk_level === 'high' || data.risk_level === 'medium')) {
+        toRender = [
+          {
+            level: 'medium',
+            text: 'Không phát hiện dấu hiệu giả mạo thương hiệu hay từ khóa lừa đảo rõ rệt trong cấu trúc tên miền.',
+          },
+          {
+            level: 'medium',
+            text: `${describeStatisticalDrivers(data)} Hệ thống chỉ đọc chuỗi URL ngoại tuyến nên có thể báo nhầm với trang hợp pháp — hãy xác minh nguồn gửi.`,
+          },
+          ...infoSignals,
+        ].slice(0, 4);
+      } else {
+        toRender = [
+          ...infoSignals,
+          {
+            level: 'info',
+            text: 'Không phát hiện dấu hiệu giả mạo rõ rệt trong cấu trúc chuỗi URL.',
+          },
+        ].slice(0, 4);
+      }
+
+      toRender.forEach((item) => {
         const li = document.createElement('li');
         li.className = `signal-item signal-${item.level || 'info'}`;
         const dot = document.createElement('span');
@@ -765,10 +935,10 @@
         `Độ ngẫu nhiên tên miền: ${snap.host_entropy ?? '—'} · Độ giống thương hiệu: ${snap.brand_typosquat_similarity !== undefined ? `${(snap.brand_typosquat_similarity * 100).toFixed(0)}%` : '—'} · ` +
         `Thời gian xử lý: ${data.latency_ms !== undefined ? `${data.latency_ms} ms` : '—'}`;
 
-      renderZeroBlackbox(data.zero_blackbox, data.conformal);
+      renderZeroBlackbox(data.zero_blackbox, data.conformal, data.anatomy);
       fillNgrams('ngrams', data.suspicious_ngrams, false);
       fillNgrams('safe-ngrams', data.safe_ngrams, true);
-      fillSignals(data.signals);
+      fillSignals(data);
       fillReasons(data.reasons);
 
       resultBox.hidden = false;
@@ -880,7 +1050,7 @@
         const rfDelta = abl.random_forest ? abl.random_forest.delta_f1_phishing : 0;
         sumEl.textContent =
           `Tập chuẩn hóa: ${Number(ds.unique_urls || 0).toLocaleString('vi-VN')} URL (${Number(ds.unique_registered_domains || 0).toLocaleString('vi-VN')} tên miền gốc) · ` +
-          `Bổ sung 8 đặc trưng VN: +${(dtDelta * 100).toFixed(2)}% F1 (Cây QĐ), +${(rfDelta * 100).toFixed(2)}% F1 (Rừng NN) · ` +
+          `Bổ sung 8 đặc trưng mở rộng: +${(dtDelta * 100).toFixed(2)}% F1 (Cây quyết định), +${(rfDelta * 100).toFixed(2)}% F1 (Rừng ngẫu nhiên) · ` +
           `Tập độc lập VN: ${(rep.vn_eval || {}).rows_after_domain_dedup || 0} URL.`;
 
         const cv = rep.cv_models || {};
@@ -934,7 +1104,7 @@
           u.textContent = c.defanged_url;
           const meta = document.createElement('div');
           meta.className = 'muted';
-          meta.textContent = `Kỳ vọng: ${predLabelVi(c.expected_label)} · Mô hình lai: ${predLabelVi(hybPred)} · Rừng NN: ${predLabelVi((c.predictions || {}).random_forest)} · Cây QĐ: ${predLabelVi((c.predictions || {}).decision_tree)}`;
+          meta.textContent = `Kỳ vọng: ${predLabelVi(c.expected_label)} · Logistic kết hợp: ${predLabelVi(hybPred)} · Rừng ngẫu nhiên: ${predLabelVi((c.predictions || {}).random_forest)} · Cây quyết định: ${predLabelVi((c.predictions || {}).decision_tree)}`;
           card.append(badge, sc, u, meta);
           stressGrid.appendChild(card);
         });
@@ -999,17 +1169,17 @@
           u.textContent = c.defanged_url;
           const meta = document.createElement('div');
           meta.className = 'muted';
-          meta.textContent = `Mô hình lai: ${predLabelVi(hybPred)} · Rừng NN: ${predLabelVi((c.predictions || {}).random_forest)} · Cây QĐ: ${predLabelVi((c.predictions || {}).decision_tree)}`;
+          meta.textContent = `Logistic kết hợp: ${predLabelVi(hybPred)} · Rừng ngẫu nhiên: ${predLabelVi((c.predictions || {}).random_forest)} · Cây quyết định: ${predLabelVi((c.predictions || {}).decision_tree)}`;
           card.append(badge, sc, u, meta);
           advGrid.appendChild(card);
         });
 
         figGrid.replaceChildren();
         const captions = {
-          'model_comparison.png': 'Hình 1: So sánh hiệu năng 8 mô hình (kiểm định chéo 5 phần theo tên miền gốc)',
-          'roc_pr_curves.png': 'Hình 2: Đường cong ROC và Precision–Recall',
-          'ablation_vn_features.png': 'Hình 3: Đóng góp 8 đặc trưng ngữ cảnh Việt Nam (16 → 24)',
-          'confusion_matrix_comparison.png': 'Hình 4: Ma trận nhầm lẫn ngoài mẫu',
+          'model_comparison.png': 'Hình 1: So sánh F1 (± độ lệch chuẩn) giữa 8 mô hình (đánh giá chéo 5 phần theo tên miền gốc)',
+          'roc_pr_curves.png': 'Hình 2: Đường cong ROC và Precision–Recall ngoài mẫu',
+          'ablation_vn_features.png': 'Hình 3: Đóng góp 8 đặc trưng mở rộng trên 4 mô hình (16 → 24 đặc trưng)',
+          'confusion_matrix_comparison.png': 'Hình 4: Ma trận nhầm lẫn ngoài mẫu (kèm tỷ lệ theo hàng)',
         };
         (payload.available_figures || []).forEach((fname) => {
           const fig = document.createElement('figure');
@@ -1033,62 +1203,99 @@
       }
     }
 
-    analyzeBtn.addEventListener('click', async () => {
-      resultBox.hidden = true;
-      batchResultBox.hidden = true;
-      messageEl.textContent = 'Đang phân tích…';
+    function animateCard(el) {
+      el.classList.remove('is-anim');
+      void el.offsetWidth;
+      el.classList.add('is-anim');
+    }
+
+    async function withButtonLoading(btn, loadingText, task, minMs = 80) {
+      if (!btn || btn.dataset.loading === '1') return;
+      const origText = btn.textContent;
+      btn.dataset.loading = '1';
+      btn.classList.add('is-loading');
+      btn.disabled = true;
+      btn.setAttribute('aria-busy', 'true');
+      btn.textContent = loadingText;
+      const tStart = performance.now();
       try {
-        const response = await fetch('/analyze', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ url: urlInput.value })
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Không thể phân tích liên kết.');
-        renderSingleResult(data);
-        messageEl.textContent = '';
-      } catch (error) {
-        messageEl.textContent = error.message;
+        await task();
+        const waitMs = Math.max(0, minMs - (performance.now() - tStart));
+        if (waitMs > 0) await new Promise((resolve) => setTimeout(resolve, waitMs));
+      } finally {
+        btn.dataset.loading = '0';
+        btn.classList.remove('is-loading');
+        btn.disabled = false;
+        btn.setAttribute('aria-busy', 'false');
+        btn.textContent = origText;
       }
+    }
+
+    analyzeBtn.addEventListener('click', () => {
+      withButtonLoading(analyzeBtn, 'Đang phân tích…', async () => {
+        resultBox.hidden = true;
+        batchResultBox.hidden = true;
+        messageEl.textContent = '';
+        try {
+          const response = await fetch('/analyze', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ url: urlInput.value })
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Không thể phân tích liên kết.');
+          renderSingleResult(data);
+          animateCard(resultBox);
+          messageEl.textContent = '';
+        } catch (error) {
+          messageEl.textContent = error.message;
+        }
+      });
     });
 
-    msgBtn.addEventListener('click', async () => {
-      resultBox.hidden = true;
-      batchResultBox.hidden = true;
-      messageEl.textContent = 'Đang phân tích…';
-      try {
-        const response = await fetch('/analyze-message', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ text: msgInput.value })
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Không thể phân tích tin nhắn.');
-        renderBatchRows('Kết quả quét liên kết từ tin nhắn', data);
+    msgBtn.addEventListener('click', () => {
+      withButtonLoading(msgBtn, 'Đang phân tích…', async () => {
+        resultBox.hidden = true;
+        batchResultBox.hidden = true;
         messageEl.textContent = '';
-      } catch (error) {
-        messageEl.textContent = error.message;
-      }
+        try {
+          const response = await fetch('/analyze-message', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ text: msgInput.value })
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Không thể phân tích tin nhắn.');
+          renderBatchRows('Kết quả quét liên kết từ tin nhắn', data);
+          animateCard(batchResultBox);
+          messageEl.textContent = '';
+        } catch (error) {
+          messageEl.textContent = error.message;
+        }
+      });
     });
 
-    batchBtn.addEventListener('click', async () => {
-      resultBox.hidden = true;
-      batchResultBox.hidden = true;
-      messageEl.textContent = 'Đang phân tích…';
-      const urls = batchInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
-      try {
-        const response = await fetch('/analyze-batch', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ urls })
-        });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.error || 'Không thể phân tích danh sách.');
-        renderBatchRows('Kết quả kiểm tra danh sách', data);
+    batchBtn.addEventListener('click', () => {
+      withButtonLoading(batchBtn, 'Đang phân tích…', async () => {
+        resultBox.hidden = true;
+        batchResultBox.hidden = true;
         messageEl.textContent = '';
-      } catch (error) {
-        messageEl.textContent = error.message;
-      }
+        const urls = batchInput.value.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        try {
+          const response = await fetch('/analyze-batch', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ urls })
+          });
+          const data = await response.json();
+          if (!response.ok) throw new Error(data.error || 'Không thể phân tích danh sách.');
+          renderBatchRows('Kết quả kiểm tra danh sách', data);
+          animateCard(batchResultBox);
+          messageEl.textContent = '';
+        } catch (error) {
+          messageEl.textContent = error.message;
+        }
+      });
     });
 
     async function handleQrFile(file) {

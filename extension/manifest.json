@@ -4,9 +4,22 @@
   "version": "2.1.0",
   "description": "Phân tích nguy cơ đường dẫn lừa đảo hoàn toàn ngoại tuyến ngay khi rê chuột hoặc dán liên kết vào hộp kiểm tra.",
   "permissions": [],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
   "action": {
     "default_popup": "popup.html",
-    "default_title": "SafeLink VN — Kiểm tra liên kết ngoại tuyến"
+    "default_title": "SafeLink VN — Kiểm tra liên kết ngoại tuyến",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
   },
   "content_scripts": [
     {

@@ -722,12 +722,12 @@
       });
     }
     if (f.host_is_ip) signals.push({ level: "high", text: "Dùng trực tiếp địa chỉ IP thay cho tên miền thông thường." });
-    if (f.has_punycode) signals.push({ level: "medium", text: "Hostname dùng mã hóa punycode (xn--) hoặc ký tự Unicode, cần kiểm tra kỹ ký tự đồng dạng." });
+    if (f.has_punycode) signals.push({ level: "medium", text: "Tên máy chủ dùng mã hóa Punycode (xn--) hoặc ký tự Unicode, cần kiểm tra kỹ ký tự đồng hình." });
     if (f.has_unusual_port) signals.push({ level: "medium", text: "URL chỉ định cổng mạng khác 80/443." });
     if (f.uses_shortener) {
       signals.push({
         level: "medium",
-        text: "Dùng dịch vụ rút gọn URL nên hệ thống ngoại tuyến chưa thấy tên miền đích thực tế. Gợi ý: thêm dấu '+' sau link bit.ly/...+ hoặc xem trước đích bằng unshorten.it / checkshorturl.com rồi dán URL đích thật vào SafeLink VN.",
+        text: "Dùng dịch vụ rút gọn URL nên chưa thấy tên miền đích; hãy kiểm tra địa chỉ đích qua kênh chính thức trước khi mở.",
       });
     }
     if (f.has_vn_suspicious_word) signals.push({ level: "medium", text: "Chứa từ khóa tiếng Việt thường gặp trong tin nhắn lừa đảo (xác minh, khóa tài khoản, VNeID...)." });
@@ -790,6 +790,11 @@
     const alpha = typeof conf.alpha === "number" ? conf.alpha : 0.05;
     const conformalZone = primaryScore >= tauHigh ? "high" : (primaryScore <= tauLow ? "low" : "abstain");
 
+    const humanSignals = buildHumanSignals(features);
+    const hasStructuralRisk =
+      Boolean(anatomy.brand_note) ||
+      humanSignals.some((s) => s.level === "high" || s.level === "medium");
+
     let riskLevel;
     let riskLabel;
     if (isShortener && !shortenerHasCue) {
@@ -800,7 +805,9 @@
       riskLabel = "Nguy cơ cao — Liên kết rút gọn kèm từ khóa mạo danh trong đường dẫn";
     } else if (primaryScore >= tauHigh) {
       riskLevel = "high";
-      riskLabel = "Nguy cơ cao — Vượt ngưỡng cảnh báo lừa đảo";
+      riskLabel = hasStructuralRisk
+        ? "Nguy cơ cao — Có dấu hiệu đáng ngờ và vượt ngưỡng cảnh báo"
+        : "Nguy cơ cao (theo mẫu thống kê) — Chưa thấy dấu hiệu giả mạo rõ rệt, cần xác minh nguồn gửi";
     } else if (primaryScore <= tauLow && dtRes.prob < 0.75) {
       riskLevel = "low";
       riskLabel = "An toàn theo cấu trúc chuỗi — Chưa thấy dấu hiệu giả mạo";
@@ -829,7 +836,7 @@
         zone: conformalZone,
       },
       reasons: surrRes.reasons,
-      signals: buildHumanSignals(features),
+      signals: humanSignals,
       suspicious_ngrams: hybRes.topNgrams,
       safe_ngrams: hybRes.safeNgrams,
       anatomy,

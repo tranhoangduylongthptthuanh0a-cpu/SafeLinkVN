@@ -173,6 +173,11 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
         "high" if primary_score >= tau_high else ("low" if primary_score <= tau_low else "abstain")
     )
 
+    human_signals = build_human_signals(features)
+    has_structural_risk = bool(anatomy.get("brand_note")) or any(
+        s.get("level") in ("high", "medium") for s in human_signals
+    )
+
     if is_shortener and not shortener_has_cue:
         risk_level = "medium"
         risk_label = "Cần kiểm tra thêm — Liên kết rút gọn đang ẩn tên miền đích (chưa thể kết luận ngoại tuyến)"
@@ -181,7 +186,11 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
         risk_label = "Nguy cơ cao — Liên kết rút gọn kèm từ khóa mạo danh trong đường dẫn"
     elif primary_score >= tau_high:
         risk_level = "high"
-        risk_label = "Nguy cơ cao — Vượt ngưỡng cảnh báo lừa đảo"
+        risk_label = (
+            "Nguy cơ cao — Có dấu hiệu đáng ngờ và vượt ngưỡng cảnh báo"
+            if has_structural_risk
+            else "Nguy cơ cao (theo mẫu thống kê) — Chưa thấy dấu hiệu giả mạo rõ rệt, cần xác minh nguồn gửi"
+        )
     elif primary_score <= tau_low and (ensemble_score is None or ensemble_score < 0.60):
         risk_level = "low"
         risk_label = "An toàn theo cấu trúc chuỗi — Chưa thấy dấu hiệu giả mạo"
@@ -211,7 +220,7 @@ def analyze_single_url(url: str, bundle: dict) -> dict:
             "zone": conformal_zone,
         },
         "reasons": explain_tree_path_vi(surrogate_model, vector, model_features),
-        "signals": build_human_signals(features),
+        "signals": human_signals,
         "suspicious_ngrams": suspicious_ngrams,
         "safe_ngrams": safe_ngrams,
         "anatomy": anatomy,

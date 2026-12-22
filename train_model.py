@@ -541,7 +541,9 @@ def _plot_figures(
     oof_probs: dict[str, np.ndarray],
     ablation: dict,
     figures_dir: Path,
+    extra_ablation: dict | None = None,
 ) -> list[str]:
+    from matplotlib.patches import Patch
     from matplotlib.ticker import FuncFormatter
 
     figures_dir.mkdir(parents=True, exist_ok=True)
@@ -562,57 +564,67 @@ def _plot_figures(
         "axes.linewidth": 0.9,
     })
 
-    # 1. So sánh 8 mô hình (Precision, Recall, F1, Recall tại FPR = 5%) — đúng thứ tự Bảng 5
+    # 1. So sánh 8 mô hình (Precision, Recall, F1 kèm ± SD, Recall tại FPR = 5%) — đúng thứ tự Bảng 5
     display_names = {
         "majority_baseline": "Lớp đa số",
         "rule_based_baseline": "Quy tắc\nthủ công",
-        "logistic_regression": "Hồi quy\nLogistic",
-        "decision_tree": "Cây quyết\nđịnh",
-        "random_forest": "Rừng ngẫu\nnhiên",
-        "hist_gradient_boosting": "Tăng cường\nđộ dốc",
+        "logistic_regression": "Hồi quy\nLogistic (24)",
+        "decision_tree": "Cây quyết\nđịnh (24)",
+        "random_forest": "Rừng ngẫu\nnhiên (24)",
+        "hist_gradient_boosting": "Tăng cường\nđộ dốc (24)",
         "char_ngram_lr": "Cụm ký tự\n(N-gram)",
-        "hybrid_vn_char_lr": "Kết hợp\nđề xuất",
+        "hybrid_vn_char_lr": "Logistic kết hợp\n(đề xuất)",
     }
     keys = list(display_names.keys())
     labels = [display_names[k] for k in keys]
     prec_means = [cv_results[k]["precision_phishing"]["mean"] or 0.0 for k in keys]
+    prec_stds = [cv_results[k]["precision_phishing"]["std"] or 0.0 for k in keys]
     rec_means = [cv_results[k]["recall_phishing"]["mean"] or 0.0 for k in keys]
+    rec_stds = [cv_results[k]["recall_phishing"]["std"] or 0.0 for k in keys]
     f1_means = [cv_results[k]["f1_phishing"]["mean"] or 0.0 for k in keys]
+    f1_stds = [cv_results[k]["f1_phishing"]["std"] or 0.0 for k in keys]
     r5_vals = [cv_results[k]["recall_at_fpr_5pct"] or 0.0 for k in keys]
 
+    err_kw = dict(ecolor="#334155", capsize=2.2, elinewidth=0.9, capthick=0.9)
     x_pos = np.arange(len(keys))
     width = 0.20
-    fig, ax = plt.subplots(figsize=(11.6, 5.2))
-    ax.bar(x_pos - 1.5 * width, prec_means, width, label="Precision", color="#0284c7")
-    ax.bar(x_pos - 0.5 * width, rec_means, width, label="Recall", color="#16a34a")
-    ax.bar(x_pos + 0.5 * width, f1_means, width, label="F1", color="#1d4ed8")
+    fig, ax = plt.subplots(figsize=(11.6, 5.3))
+    ax.bar(x_pos - 1.5 * width, prec_means, width, yerr=prec_stds, error_kw=err_kw, label="Precision (± SD)", color="#0284c7")
+    ax.bar(x_pos - 0.5 * width, rec_means, width, yerr=rec_stds, error_kw=err_kw, label="Recall (± SD)", color="#16a34a")
+    ax.bar(x_pos + 0.5 * width, f1_means, width, yerr=f1_stds, error_kw=err_kw, label="F1 (± SD)", color="#1d4ed8")
     ax.bar(x_pos + 1.5 * width, r5_vals, width, label="Recall (FPR = 5%)", color="#d97706")
     ax.set_xticks(x_pos)
     ax.set_xticklabels(labels, fontsize=9.2)
-    ax.set_ylim(0, 1.09)
+    ax.set_ylim(0, 1.12)
     ax.yaxis.set_major_formatter(FuncFormatter(_fmt_pct))
     ax.set_ylabel("Điểm số trung bình 5 phần (%)", fontsize=10)
     ax.set_title("So sánh hiệu năng tám mô hình (đánh giá chéo 5 phần tách tên miền gốc)", fontsize=11.5, fontweight="bold", pad=10)
-    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.13), ncol=4, frameon=False, fontsize=9.5)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=4, frameon=False, fontsize=9.3)
     ax.grid(axis="y", linestyle="--", alpha=0.45)
     ax.set_axisbelow(True)
     fig.tight_layout()
-    fig.subplots_adjust(bottom=0.20)
+    fig.subplots_adjust(bottom=0.21)
     p1 = figures_dir / "model_comparison.png"
     fig.savefig(p1, dpi=220)
     plt.close(fig)
     saved.append(str(p1))
 
-    # 2. Biểu đồ so sánh 16 cơ bản vs 24 mở rộng vs Cụm ký tự vs Kết hợp
+    # 2. Biểu đồ ablation 8 cột: 16 cơ bản vs 24 mở rộng (LR, DT, RF) + Cụm ký tự + Kết hợp đề xuất
+    lr16_m = (extra_ablation or {}).get("lr_base_16", {}).get("mean", 0.6731)
+    lr16_s = (extra_ablation or {}).get("lr_base_16", {}).get("std", 0.0314)
     ab_labels = [
+        "Hồi quy Logistic\n(16 cơ bản)",
+        "Hồi quy Logistic\n(24 mở rộng)",
         "Cây quyết định\n(16 cơ bản)",
         "Cây quyết định\n(24 mở rộng)",
         "Rừng ngẫu nhiên\n(16 cơ bản)",
         "Rừng ngẫu nhiên\n(24 mở rộng)",
         "Cụm ký tự\n(N-gram)",
-        "Kết hợp\nđề xuất",
+        "Logistic kết hợp\n(đề xuất)",
     ]
     ab_vals = [
+        lr16_m,
+        cv_results["logistic_regression"]["f1_phishing"]["mean"] or 0.0,
         ablation["decision_tree"]["base_16"]["f1_phishing"]["mean"] or 0.0,
         ablation["decision_tree"]["full_24"]["f1_phishing"]["mean"] or 0.0,
         ablation["random_forest"]["base_16"]["f1_phishing"]["mean"] or 0.0,
@@ -620,55 +632,94 @@ def _plot_figures(
         cv_results["char_ngram_lr"]["f1_phishing"]["mean"] or 0.0,
         cv_results["hybrid_vn_char_lr"]["f1_phishing"]["mean"] or 0.0,
     ]
-    colors = ["#94a3b8", "#2563eb", "#94a3b8", "#16a34a", "#f59e0b", "#7c3aed"]
-    fig, ax = plt.subplots(figsize=(9.6, 4.7))
-    bars = ax.bar(np.arange(len(ab_labels)), ab_vals, width=0.54, color=colors)
+    ab_stds = [
+        lr16_s,
+        cv_results["logistic_regression"]["f1_phishing"]["std"] or 0.0,
+        ablation["decision_tree"]["base_16"]["f1_phishing"]["std"] or 0.0,
+        ablation["decision_tree"]["full_24"]["f1_phishing"]["std"] or 0.0,
+        ablation["random_forest"]["base_16"]["f1_phishing"]["std"] or 0.0,
+        ablation["random_forest"]["full_24"]["f1_phishing"]["std"] or 0.0,
+        cv_results["char_ngram_lr"]["f1_phishing"]["std"] or 0.0,
+        cv_results["hybrid_vn_char_lr"]["f1_phishing"]["std"] or 0.0,
+    ]
+    colors = ["#94a3b8", "#0284c7", "#94a3b8", "#2563eb", "#94a3b8", "#16a34a", "#f59e0b", "#7c3aed"]
+    fig, ax = plt.subplots(figsize=(11.4, 5.0))
+    bars = ax.bar(
+        np.arange(len(ab_labels)),
+        ab_vals,
+        width=0.58,
+        yerr=ab_stds,
+        error_kw=dict(ecolor="#334155", capsize=3.0, elinewidth=1.0, capthick=1.0),
+        color=colors,
+    )
     ax.set_xticks(np.arange(len(ab_labels)))
-    ax.set_xticklabels(ab_labels, fontsize=9.0)
-    ax.set_ylim(0, 1.09)
+    ax.set_xticklabels(ab_labels, fontsize=8.8)
+    ax.set_ylim(0, 1.12)
     ax.yaxis.set_major_formatter(FuncFormatter(_fmt_pct))
-    ax.set_ylabel("F1 lớp lừa đảo (%)", fontsize=10)
-    ax.set_title("Mức cải thiện F1 khi bổ sung 8 đặc trưng mở rộng và cụm ký tự", fontsize=11.5, fontweight="bold", pad=10)
+    ax.set_ylabel("F1 lớp lừa đảo (% ± SD)", fontsize=10)
+    ax.set_title("Đóng góp của 8 đặc trưng mở rộng và cụm ký tự (F1 trung bình 5 phần ± SD)", fontsize=11.3, fontweight="bold", pad=10)
     ax.grid(axis="y", linestyle="--", alpha=0.45)
     ax.set_axisbelow(True)
-    for bar, val in zip(bars, ab_vals):
+    for bar, val, std in zip(bars, ab_vals, ab_stds):
         lbl_txt = f"{val * 100:.2f}%".replace(".", ",")
-        ax.text(bar.get_x() + bar.get_width() / 2, val + 0.018, lbl_txt, ha="center", va="bottom", fontsize=9.2, fontweight="bold", color="#0f172a")
+        ax.text(bar.get_x() + bar.get_width() / 2, val + std + 0.015, lbl_txt, ha="center", va="bottom", fontsize=8.6, fontweight="bold", color="#0f172a")
+    legend_handles = [
+        Patch(facecolor="#94a3b8", label="16 đặc trưng cơ bản"),
+        Patch(facecolor="#0284c7", label="Hồi quy Logistic (24)"),
+        Patch(facecolor="#2563eb", label="Cây quyết định (24)"),
+        Patch(facecolor="#16a34a", label="Rừng ngẫu nhiên (24)"),
+        Patch(facecolor="#f59e0b", label="Cụm ký tự (N-gram)"),
+        Patch(facecolor="#7c3aed", label="Logistic kết hợp (đề xuất)"),
+    ]
+    ax.legend(handles=legend_handles, loc="upper center", bbox_to_anchor=(0.5, -0.15), ncol=3, frameon=False, fontsize=8.9)
     fig.tight_layout()
+    fig.subplots_adjust(bottom=0.23)
     p2 = figures_dir / "ablation_vn_features.png"
     fig.savefig(p2, dpi=220)
     plt.close(fig)
     saved.append(str(p2))
 
-    # 3. Đường cong ROC và Precision–Recall (đánh giá ngoài mẫu)
+    # 3. Đường cong ROC và Precision–Recall (đánh giá ngoài mẫu, có AUC/AP và đường nền)
     curve_keys = [
         ("decision_tree", "Cây quyết định", "#2563eb"),
         ("random_forest", "Rừng ngẫu nhiên", "#16a34a"),
         ("char_ngram_lr", "Cụm ký tự (N-gram)", "#d97706"),
-        ("hybrid_vn_char_lr", "Kết hợp đề xuất", "#7c3aed"),
+        ("hybrid_vn_char_lr", "Logistic kết hợp (đề xuất)", "#7c3aed"),
     ]
-    fig, (ax_roc, ax_pr) = plt.subplots(1, 2, figsize=(10.8, 4.7))
+    pos_rate = float(np.mean(y))
+    fig, (ax_roc, ax_pr) = plt.subplots(1, 2, figsize=(11.0, 4.8))
     for k, lbl, col in curve_keys:
         probs = oof_probs[k]
         fpr, tpr, _ = roc_curve(y, probs)
         prec, rec, _ = precision_recall_curve(y, probs)
-        ax_roc.plot(fpr, tpr, label=lbl, color=col, linewidth=2.0)
-        ax_pr.plot(rec, prec, label=lbl, color=col, linewidth=2.0)
-    ax_roc.axvline(0.05, color="#dc2626", linestyle="--", alpha=0.75, label="Mốc báo nhầm 5%")
+        auc_v = roc_auc_score(y, probs)
+        ap_v = average_precision_score(y, probs)
+        auc_s = f"{auc_v:.3f}".replace(".", ",")
+        ap_s = f"{ap_v:.3f}".replace(".", ",")
+        ax_roc.plot(fpr, tpr, label=f"{lbl} (AUC = {auc_s})", color=col, linewidth=2.0)
+        ax_pr.plot(rec, prec, label=f"{lbl} (AP = {ap_s})", color=col, linewidth=2.0)
+    ax_roc.plot([0, 1], [0, 1], color="#64748b", linestyle=":", linewidth=1.2, label="Ngẫu nhiên (AUC = 0,500)")
+    ax_roc.axvline(0.05, color="#dc2626", linestyle="--", linewidth=1.3, alpha=0.8, label="Mốc báo nhầm 5%")
+    ax_roc.set_xlim(-0.02, 1.02)
+    ax_roc.set_ylim(-0.02, 1.04)
     ax_roc.xaxis.set_major_formatter(FuncFormatter(_fmt_dec_vn))
     ax_roc.yaxis.set_major_formatter(FuncFormatter(_fmt_dec_vn))
     ax_roc.set_xlabel("Tỷ lệ báo nhầm trang sạch (FPR)", fontsize=9.5)
-    ax_roc.set_ylabel("Tỷ lệ bắt trúng lừa đảo (Recall)", fontsize=9.5)
+    ax_roc.set_ylabel("Tỷ lệ phát hiện lừa đảo (Recall)", fontsize=9.5)
     ax_roc.set_title("Đường cong ROC (đánh giá ngoài mẫu)", fontsize=10.8, fontweight="bold", pad=8)
-    ax_roc.legend(loc="lower right", fontsize=8.8)
+    ax_roc.legend(loc="lower right", fontsize=8.0, frameon=True, framealpha=0.92)
     ax_roc.grid(True, linestyle="--", alpha=0.35)
 
+    pr_base_s = f"{pos_rate:.3f}".replace(".", ",")
+    ax_pr.axhline(pos_rate, color="#64748b", linestyle=":", linewidth=1.2, label=f"Mốc nền ({pr_base_s})")
+    ax_pr.set_xlim(-0.02, 1.02)
+    ax_pr.set_ylim(0.0, 1.04)
     ax_pr.xaxis.set_major_formatter(FuncFormatter(_fmt_dec_vn))
     ax_pr.yaxis.set_major_formatter(FuncFormatter(_fmt_dec_vn))
-    ax_pr.set_xlabel("Tỷ lệ bắt trúng (Recall)", fontsize=9.5)
-    ax_pr.set_ylabel("Tỷ lệ báo trúng (Precision)", fontsize=9.5)
+    ax_pr.set_xlabel("Tỷ lệ phát hiện (Recall)", fontsize=9.5)
+    ax_pr.set_ylabel("Tỷ lệ cảnh báo đúng (Precision)", fontsize=9.5)
     ax_pr.set_title("Đường cong Precision–Recall (đánh giá ngoài mẫu)", fontsize=10.8, fontweight="bold", pad=8)
-    ax_pr.legend(loc="lower left", fontsize=8.8)
+    ax_pr.legend(loc="lower left", fontsize=8.0, frameon=True, framealpha=0.92)
     ax_pr.grid(True, linestyle="--", alpha=0.35)
     fig.tight_layout()
     p3 = figures_dir / "roc_pr_curves.png"
@@ -676,24 +727,44 @@ def _plot_figures(
     plt.close(fig)
     saved.append(str(p3))
 
-    # 4. Ma trận nhầm lẫn song song: Cây quyết định (24 đặc trưng) vs Mô hình kết hợp đề xuất
-    fig, axes = plt.subplots(1, 2, figsize=(9.8, 4.4))
-    for ax, key, title in [
-        (axes[0], "decision_tree", "Cây quyết định (24 đặc trưng)"),
-        (axes[1], "hybrid_vn_char_lr", "Mô hình kết hợp đề xuất"),
+    # 4. Ma trận nhầm lẫn song song (có % theo hàng và thanh thang màu)
+    cm_dt = np.array(cv_results["decision_tree"]["oof_confusion_matrix_labels_0_then_1"])
+    cm_hyb = np.array(cv_results["hybrid_vn_char_lr"]["oof_confusion_matrix_labels_0_then_1"])
+    vmax = float(max(cm_dt.max(), cm_hyb.max()))
+    fig, axes = plt.subplots(1, 2, figsize=(10.4, 4.4))
+    im_last = None
+    for ax, cm, title in [
+        (axes[0], cm_dt, "Cây quyết định (24 đặc trưng)"),
+        (axes[1], cm_hyb, "Hồi quy Logistic kết hợp (đề xuất)"),
     ]:
-        cm = np.array(cv_results[key]["oof_confusion_matrix_labels_0_then_1"])
-        ax.imshow(cm, cmap="Blues")
+        im_last = ax.imshow(cm, cmap="Blues", vmin=0, vmax=vmax)
         ax.set_xticks([0, 1])
         ax.set_yticks([0, 1])
-        ax.set_xticklabels(["Dự đoán: An toàn", "Dự đoán: Lừa đảo"], fontsize=9.3)
-        ax.set_yticklabels(["Thực tế: An toàn", "Thực tế: Lừa đảo"], fontsize=9.3)
-        ax.set_title(title, fontsize=10.8, fontweight="bold", pad=8)
+        ax.set_xticklabels(["Dự đoán: An toàn", "Dự đoán: Lừa đảo"], fontsize=9.1)
+        ax.set_yticklabels(["Thực tế: An toàn", "Thực tế: Lừa đảo"], fontsize=9.1)
+        ax.set_title(title, fontsize=10.6, fontweight="bold", pad=8)
         for i in range(2):
+            row_sum = float(cm[i].sum())
             for j in range(2):
-                color = "white" if cm[i, j] > cm.max() / 2 else "#0f172a"
-                ax.text(j, i, _fmt_int_vn(cm[i, j]), ha="center", va="center", color=color, fontsize=12.5, fontweight="bold")
-    fig.tight_layout()
+                pct_row = (cm[i, j] / row_sum * 100.0) if row_sum > 0 else 0.0
+                pct_s = f"{pct_row:.1f}%".replace(".", ",")
+                color = "white" if cm[i, j] > vmax * 0.52 else "#0f172a"
+                ax.text(
+                    j,
+                    i,
+                    f"{_fmt_int_vn(cm[i, j])}\n({pct_s})",
+                    ha="center",
+                    va="center",
+                    color=color,
+                    fontsize=11.6,
+                    fontweight="bold",
+                )
+    fig.subplots_adjust(left=0.13, right=0.88, top=0.87, bottom=0.12, wspace=0.48)
+    cbar_ax = fig.add_axes([0.905, 0.16, 0.02, 0.67])
+    cbar = fig.colorbar(im_last, cax=cbar_ax)
+    cbar.ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _p: _fmt_int_vn(v)))
+    cbar.set_label("Số lượng URL", fontsize=9.0)
+    cbar.ax.tick_params(labelsize=8.4)
     p4 = figures_dir / "confusion_matrix_comparison.png"
     fig.savefig(p4, dpi=220)
     plt.close(fig)

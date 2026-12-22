@@ -17,12 +17,12 @@
         </span>
         <strong>SafeLink VN</strong>
       </div>
-      <span id="ext-status" class="pill pill-info">Đang nạp…</span>
+      <span id="ext-status" class="pill pill-low">Ngoại tuyến · Sẵn sàng</span>
     </div>
     <p class="ext-sub">Kiểm tra đường dẫn ngoại tuyến ngay trên trình duyệt, không gửi dữ liệu ra mạng.</p>
     <textarea id="ext-url" rows="3" placeholder="Dán đường dẫn http:// hoặc https://"></textarea>
     <div class="ext-actions">
-      <button id="ext-check" class="btn-primary" type="button" disabled>Phân tích ngay</button>
+      <button id="ext-check" class="btn-primary" type="button">Phân tích ngay</button>
       <button id="ext-clear" class="btn-ghost" type="button">Xóa</button>
     </div>
     <div id="ext-result" class="ext-res" hidden>
@@ -34,6 +34,18 @@
       <p id="ext-score" class="ext-sc"></p>
       <ul id="ext-reasons" class="ext-list"></ul>
     </div>
+    <section class="hover-box" aria-label="Cảnh báo khi di chuột vào liên kết">
+      <div class="hover-head">
+        <span class="hover-title">Cảnh báo khi di chuột vào liên kết</span>
+        <span id="hover-state-pill" class="pill pill-low">Đang bật</span>
+      </div>
+      <div class="mode-seg" role="radiogroup" aria-label="Chế độ cảnh báo khi di chuột">
+        <button type="button" class="mode-btn active" data-mode="auto" role="radio" aria-checked="true">Tự động</button>
+        <button type="button" class="mode-btn" data-mode="alt" role="radio" aria-checked="false">Chỉ giữ Alt</button>
+        <button type="button" class="mode-btn" data-mode="off" role="radio" aria-checked="false">Tắt</button>
+      </div>
+      <p id="hover-hint" class="hover-hint">Tự cảnh báo link ngoài có dấu hiệu rủi ro; giữ Alt/Option để soi mọi link.</p>
+    </section>
   </main>
   <script src="./safelink_engine.js"></script>
   <script src="./popup.js"></script>
