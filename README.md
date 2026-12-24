@@ -1,6 +1,6 @@
-# SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL ngoại tuyến
+# SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo qua URL ngoại tuyến
 
-**Đề tài:** SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo của URL bằng đặc trưng chuỗi và học máy, giải thích kết quả bằng tiếng Việt.
+**Đề tài:** SafeLink VN — Hệ thống hỗ trợ nhận diện nguy cơ lừa đảo qua URL bằng đặc trưng chuỗi và học máy, giải thích kết quả bằng tiếng Việt.
 
 **Trạng thái:** Hoàn thiện đồng bộ mã nguồn (`app.py`, `predict.py`, `docs/`, `extension/`), bộ dữ liệu mở có nguồn gốc minh bạch (`15.877` URL huấn luyện và đánh giá + `1.022` URL đánh giá độc lập ngữ cảnh Việt Nam), mô hình kết hợp `24` đặc trưng cấu trúc với cụm `3–5` ký tự (`81,0 KB`), cây quyết định năm tầng giải thích tiếng Việt, cảnh báo ba mức (`0,3695` và `0,6770`), cùng `6/6` kiểm thử tự động `pytest`.
 

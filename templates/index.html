@@ -307,7 +307,7 @@
       <div id="figures-grid" class="figures-grid"></div>
     </section>
 
-    <footer>SafeLink VN · Phân tích tĩnh cục bộ trong trình duyệt, không gửi URL ra mạng · Không thay thế xác minh qua kênh chính thức</footer>
+    <footer>SafeLink VN · Phân tích chuỗi URL trên máy cá nhân, không gửi dữ liệu ra mạng · Không thay thế xác minh qua kênh chính thức</footer>
   </main>
 
   <div id="img-lightbox" class="lightbox-modal" hidden role="dialog" aria-modal="true">
@@ -659,7 +659,7 @@
       return 'Chưa phát hiện dấu hiệu giả mạo cấu trúc rõ rệt; vẫn nên kiểm tra lại tên miền gốc trước khi nhập thông tin.';
     }
 
-    function renderRiskMeter(score, conf) {
+    function renderRiskMeter(score, conf, isOpaqueShortener = false) {
       const tauLow = conf && typeof conf.tau_low === 'number' ? conf.tau_low : 0.3695;
       const tauHigh = conf && typeof conf.tau_high === 'number' ? conf.tau_high : 0.6770;
       const lowPct = Math.round(tauLow * 100);
@@ -671,6 +671,11 @@
       document.getElementById('rm-zone-high').style.width = `${highPct}%`;
       document.getElementById('rm-tick-mid').textContent = `Cần kiểm tra thêm (${lowPct}% – ${lowPct + midPct}%)`;
 
+      if (isOpaqueShortener) {
+        document.getElementById('risk-meter-pct').textContent = 'Ẩn đích';
+        document.getElementById('rm-needle').style.left = `${(lowPct + midPct / 2).toFixed(1)}%`;
+        return;
+      }
       const pctVal = Math.max(0, Math.min(100, Number(score || 0) * 100));
       document.getElementById('risk-meter-pct').textContent = `${pctVal.toFixed(1)}%`;
       document.getElementById('rm-needle').style.left = `${pctVal.toFixed(1)}%`;
@@ -866,9 +871,23 @@
       const rank = { high: 0, medium: 1, info: 2 };
 
       let toRender;
-      if (riskSignals.length > 0) {
+      if (data && data.risk_level === 'low') {
+        toRender = [
+          ...infoSignals,
+          {
+            level: 'info',
+            text: 'Không phát hiện dấu hiệu giả mạo thương hiệu trong cấu trúc tên miền.',
+          },
+          ...(riskSignals.length > 0
+            ? [{
+                level: 'info',
+                text: 'Đường dẫn có chứa từ khóa nhạy cảm nhưng tổng điểm cấu trúc tên miền vẫn ở mức an toàn.',
+              }]
+            : []),
+        ].slice(0, 4);
+      } else if (riskSignals.length > 0) {
         toRender = [...items].sort((a, b) => (rank[a.level] ?? 2) - (rank[b.level] ?? 2)).slice(0, 4);
-      } else if (data && (data.risk_level === 'high' || data.risk_level === 'medium')) {
+      } else {
         toRender = [
           {
             level: 'medium',
@@ -879,14 +898,6 @@
             text: `${describeStatisticalDrivers(data)} Hệ thống chỉ đọc chuỗi URL ngoại tuyến nên có thể báo nhầm với trang hợp pháp — hãy xác minh nguồn gửi.`,
           },
           ...infoSignals,
-        ].slice(0, 4);
-      } else {
-        toRender = [
-          ...infoSignals,
-          {
-            level: 'info',
-            text: 'Không phát hiện dấu hiệu giả mạo rõ rệt trong cấu trúc chuỗi URL.',
-          },
         ].slice(0, 4);
       }
 
@@ -920,10 +931,10 @@
       document.getElementById('reg-domain').textContent = data.registered_domain;
       document.getElementById('risk').textContent = data.risk_label;
       document.getElementById('action-advice').textContent = adviceForResult(data);
-      document.getElementById('disagreement-note').hidden = Boolean(data.model_agreement);
+      document.getElementById('disagreement-note').hidden = Boolean(data.model_agreement) || Boolean(data.opaque_shortener);
 
       const primaryScore = data.hybrid_score ?? data.ensemble_score ?? data.phishing_score;
-      renderRiskMeter(primaryScore, data.conformal);
+      renderRiskMeter(primaryScore, data.conformal, Boolean(data.opaque_shortener));
       renderAnatomy(data.anatomy);
       document.getElementById('score-hybrid').textContent = fmtPct(data.hybrid_score ?? data.ensemble_score);
       document.getElementById('score-rf').textContent = fmtPct(data.ensemble_score);
@@ -975,7 +986,7 @@
 
         const tdScore = document.createElement('td');
         tdScore.className = 'num-cell';
-        tdScore.textContent = item.error ? '—' : fmtPct(item.hybrid_score ?? item.ensemble_score);
+        tdScore.textContent = item.error ? '—' : (item.opaque_shortener ? 'Ẩn đích' : fmtPct(item.hybrid_score ?? item.ensemble_score));
 
         const tdAct = document.createElement('td');
         if (!item.error) {

@@ -278,7 +278,9 @@
         res.risk_level === "high" ? "NGUY CƠ CAO" : res.risk_level === "low" ? "AN TOÀN" : "CẦN KIỂM TRA THÊM";
       domEl.textContent = `Tên miền gốc: ${res.registered_domain}`;
       lblEl.textContent = res.risk_label;
-      scEl.textContent = `Điểm nguy cơ: ${(res.hybrid_score * 100).toFixed(1)}% · Tốc độ: ${res.latency_ms} ms`;
+      scEl.textContent = res.opaque_shortener
+        ? `Trạng thái: Ẩn tên miền đích · Tốc độ: ${res.latency_ms} ms`
+        : `Điểm nguy cơ: ${(res.hybrid_score * 100).toFixed(1)}% · Tốc độ: ${res.latency_ms} ms`;
       const items = [];
       const pushUnique = (txt) => {
         if (txt && !items.includes(txt)) items.push(txt);

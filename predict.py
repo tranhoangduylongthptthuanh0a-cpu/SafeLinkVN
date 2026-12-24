@@ -145,7 +145,8 @@ def predict_url(url: str, bundle: dict) -> dict:
         s.get("level") in ("high", "medium") for s in human_signals
     )
 
-    if is_shortener and not shortener_has_cue:
+    is_opaque_shortener = bool(is_shortener and not shortener_has_cue)
+    if is_opaque_shortener:
         risk_level = "medium"
         risk_label = "Cần kiểm tra thêm — Liên kết rút gọn đang ẩn tên miền đích (chưa thể kết luận ngoại tuyến)"
     elif is_shortener and shortener_has_cue and primary_score >= tau_high:
@@ -158,7 +159,7 @@ def predict_url(url: str, bundle: dict) -> dict:
             if has_structural_risk
             else "Nguy cơ cao (theo mẫu thống kê) — Chưa thấy dấu hiệu giả mạo rõ rệt, cần xác minh nguồn gửi"
         )
-    elif primary_score <= tau_low and (rf_score is None or rf_score < 0.60):
+    elif primary_score <= tau_low:
         risk_level = "low"
         risk_label = "An toàn theo cấu trúc chuỗi — Chưa thấy dấu hiệu giả mạo"
     else:
@@ -169,6 +170,7 @@ def predict_url(url: str, bundle: dict) -> dict:
     return {
         "url": clean_url,
         "registered_domain": reg_domain,
+        "opaque_shortener": is_opaque_shortener,
         "risk_level": risk_level,
         "risk_label": risk_label,
         "conformal": {

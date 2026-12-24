@@ -64,7 +64,7 @@
       fontSize: "12px",
       lineHeight: "1.45",
       boxShadow: "0 6px 18px rgba(15,23,42,0.18)",
-      maxWidth: "330px",
+      maxWidth: "490px",
       display: "none",
       border: "1px solid #cbd5e1",
     });
@@ -172,8 +172,10 @@
         tip.style.color = palette.fg;
         tip.style.borderColor = palette.bd;
         const homoTag = res.anatomy && res.anatomy.has_homoglyph ? " · Cảnh báo ký tự đồng hình" : "";
-        tip.textContent = `SafeLink VN [${palette.tag}${homoTag}] · Tên miền gốc: ${res.registered_domain} · Nguy cơ ${(res.hybrid_score * 100).toFixed(0)}%`;
-        tip.style.left = `${Math.max(8, Math.min(window.innerWidth - 350, clientX + 12))}px`;
+        tip.textContent = res.opaque_shortener
+          ? `SafeLink VN [CẦN KIỂM TRA THÊM] · Đường dẫn rút gọn (${res.registered_domain}) · Ẩn tên miền đích`
+          : `SafeLink VN [${palette.tag}${homoTag}] · Tên miền gốc: ${res.registered_domain} · Nguy cơ ${(res.hybrid_score * 100).toFixed(1)}%`;
+        tip.style.left = `${Math.max(8, Math.min(window.innerWidth - 500, clientX + 12))}px`;
         tip.style.top = `${Math.max(8, Math.min(window.innerHeight - 64, clientY + 14))}px`;
         tip.style.display = "block";
       } catch {

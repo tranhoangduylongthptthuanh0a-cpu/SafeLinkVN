@@ -797,7 +797,8 @@
 
     let riskLevel;
     let riskLabel;
-    if (isShortener && !shortenerHasCue) {
+    const isOpaqueShortener = Boolean(isShortener && !shortenerHasCue);
+    if (isOpaqueShortener) {
       riskLevel = "medium";
       riskLabel = "Cần kiểm tra thêm — Liên kết rút gọn đang ẩn tên miền đích (chưa thể kết luận ngoại tuyến)";
     } else if (isShortener && shortenerHasCue && primaryScore >= tauHigh) {
@@ -808,7 +809,7 @@
       riskLabel = hasStructuralRisk
         ? "Nguy cơ cao — Có dấu hiệu đáng ngờ và vượt ngưỡng cảnh báo"
         : "Nguy cơ cao (theo mẫu thống kê) — Chưa thấy dấu hiệu giả mạo rõ rệt, cần xác minh nguồn gửi";
-    } else if (primaryScore <= tauLow && dtRes.prob < 0.75) {
+    } else if (primaryScore <= tauLow) {
       riskLevel = "low";
       riskLabel = "An toàn theo cấu trúc chuỗi — Chưa thấy dấu hiệu giả mạo";
     } else {
@@ -826,6 +827,7 @@
       surrogate_score: Math.round(surrRes.prob * 1000) / 1000,
       hybrid_score: Math.round(primaryScore * 1000) / 1000,
       model_agreement: modelAgreement,
+      opaque_shortener: isOpaqueShortener,
       risk_level: riskLevel,
       risk_label: riskLabel,
       conformal: {
